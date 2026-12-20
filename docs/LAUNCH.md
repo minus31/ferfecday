@@ -1,21 +1,36 @@
-# 생일선물 비회원 웹 공개 점검
+# 생일선물 비회원 웹 출시 체크리스트
 
-## Supabase
+대상은 `fix/public-access` 브랜치의 비회원 웹입니다. 운영 도메인은 `www.balancemindlab.com`입니다.
 
-- ServiceAX 서울 프로젝트를 사용합니다. 잠긴 계정, 검색, 보고서 테이블은 과거 데이터를 포함할 수 있으므로 기존 RLS와 클라이언트 권한 제한을 유지합니다.
-- 공개 API는 기존 호출량 제한과 잠금 RPC, 일주별 공용 삽화 저장소만 사용합니다. 기존 검색 조건이나 보고서는 공개 경로에서 반환하지 않습니다.
-- 서버 환경에 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`를 설정합니다. 기존 `SUPABASE_SERVICE_ROLE_KEY` 설정도 지원합니다. 서버 키를 프런트엔드 환경 변수로 설정하지 않습니다.
+## 1. 운영자 확인
 
-## Vercel
+- [ ] 서비스 운영자명, 개인정보 보호책임자 이름 또는 담당 부서, 문의 메일 `rouf____@naver.com`을 확인합니다. 기존 계정 기록의 열람, 정정, 삭제 요청을 누가 처리하는지도 정합니다.
+- [ ] Supabase, Vercel, OpenAI별 실제 처리 국가와 사용 중인 계약 또는 설정을 확인합니다. Supabase DB는 대한민국 서울입니다. 운영 지원 처리 지역, Vercel 요청 로그와 Supabase 백업의 보유기간, OpenAI API 데이터 보유 조건도 확인합니다.
+- [ ] 확인한 내용을 전달해 [개인정보처리방침 초안](../app/privacy/page.tsx)에 반영한 뒤 최종 문구를 승인합니다. 검색 전 국외이전 안내와 동의 화면에도 최종 내용이 연결돼야 합니다.
 
-- 프로덕션 도메인은 `www.balancemindlab.com`입니다. `NEXT_PUBLIC_SERVICE_API_URL`과 `ALLOWED_ORIGINS`가 배포 환경과 일치하는지 확인합니다.
-- 비회원 검색, 브라우저 새로고침, 상세 해설과 삽화까지 운영 환경에서 확인합니다. `/account`, `/history`와 기존 계정 API는 종료됐는지 확인합니다.
-- 서버에 `OPENAI_API_KEY`와 필요한 모델 설정을 등록합니다. AI 해설은 서비스 공통 24시간 호출 한도를 넘으면 기본 해설로 대체합니다. AI 설정, 모델 권한과 공급자 지출 한도를 확인합니다.
-- 웹 정적 빌드, API 번들, 데스크톱과 모바일 Playwright를 확인합니다. 보호된 Preview에서 운영 환경과 별도로 점검할 수 있습니다.
-- 현재 공개 범위는 무료 열람입니다. 유료 판매를 시작할 때는 별도의 결제, 권한, 구매 내역 관리가 필요합니다.
+확인 자료는 [Vercel 프로젝트 설정](https://vercel.com/conorkim/ferfecday/settings), [Supabase ServiceAX](https://supabase.com/dashboard/project/zovframdhzaqlcrzjjfi), [OpenAI API 데이터 처리 문서](https://developers.openai.com/api/docs/guides/your-data)에서 볼 수 있습니다.
 
-## 개인정보와 고지
+## 2. Vercel Production 환경 변수 확인
 
-- 운영자와 개인정보 보호책임자 값을 확인합니다. Supabase와 Vercel, OpenAI의 실제 처리 국가, 지원 처리 지역, 로그와 백업의 보유기간을 확인해 개인정보처리방침을 확정합니다.
-- 이전 계정 기록의 문의, 열람 및 삭제 요청 절차를 확인합니다. 신규 비회원 검색에는 약관과 국외이전 안내 확인 절차가 있으며, 검색 결과를 현재 브라우저 탭에 보관합니다.
-- 운영자가 검토를 마친 뒤 `PRIVACY_REVIEW_COMPLETE=true`를 설정하고 `npm run check:launch`를 실행합니다.
+[ferfecday 환경 변수](https://vercel.com/conorkim/ferfecday/settings/environment-variables)에서 **Production** 기준으로 확인합니다. 기존 값이 맞으면 그대로 사용합니다.
+
+| 확인 | 변수 | 값 |
+| --- | --- | --- |
+| [ ] | `SUPABASE_URL` | `https://zovframdhzaqlcrzjjfi.supabase.co` |
+| [ ] | `SUPABASE_SECRET_KEY` | ServiceAX의 서버용 secret 키. 기존 `SUPABASE_SERVICE_ROLE_KEY`도 코드에서 지원합니다. |
+| [ ] | `OPENAI_API_KEY` | 운영 OpenAI 프로젝트의 서버용 API 키 |
+| [ ] | `NEXT_PUBLIC_OPERATOR_NAME` | 1단계에서 승인한 운영자명 |
+| [ ] | `NEXT_PUBLIC_PRIVACY_OFFICER` | 1단계에서 승인한 보호책임자명 또는 담당 부서 |
+| [ ] | `NEXT_PUBLIC_SUPABASE_COUNTRY` | `대한민국 서울` |
+| [ ] | `PRIVACY_REVIEW_COMPLETE` | 개인정보처리방침을 승인한 뒤 `true` |
+
+비밀 키는 Vercel에서 **Secret**으로 관리하고 채팅에 공유하지 않습니다. 읽을 수 없는 기존 키는 배포 환경의 연결 테스트로 확인합니다. 환경 변수 변경은 다음 배포부터 적용됩니다. [Vercel 환경 변수 문서](https://vercel.com/docs/environment-variables)
+
+## 3. 배포 검증
+
+- [x] 기존 Supabase ServiceAX 복원, SQL 접속, 기존 계정 데이터의 공개 읽기 권한 차단 확인
+- [x] 로컬에서 7일 검색과 8일 제한, 데스크톱 및 모바일 흐름, API 번들과 웹 빌드 확인
+- [x] 실제 서비스 키로 Supabase와 OpenAI 연결, 비회원 검색, 해설 생성, 삽화 생성 및 저장 확인
+- [ ] 승인된 정책 문구 반영 후 `npm run check:launch` 실행
+- [ ] 보호된 Vercel Preview에서 해당 빌드의 API로 7일 검색, 8일 거절, 새로고침, 상세 해설과 삽화, 약관과 개인정보처리방침을 확인합니다. `/account`, `/history`, 기존 계정 API도 종료됐는지 확인합니다.
+- [ ] 공개 승인 후 신규 버전을 운영에 반영합니다. `www.balancemindlab.com`에서 같은 흐름을 한 차례 더 확인합니다.

@@ -7,8 +7,8 @@ export default function PrivacyPage() {
       <main className="page-shell max-w-3xl space-y-8 py-10 text-sm leading-8">
         <h1 className="text-3xl font-semibold">개인정보처리방침</h1>
         <p>
-          버전 {POLICY_VERSION}. 이 문서는 비회원 검색을 위한 출시 준비안이며,
-          제공자별 처리 국가와 보유기간은 공개 서비스 시작 전에 확정합니다.
+          버전 {POLICY_VERSION}. 생일선물 비회원 검색에서 처리하는 정보와
+          이용자가 권리를 행사하는 방법을 안내합니다.
         </p>
         <section>
           <h2 className="text-xl font-semibold">1. 처리 항목, 목적과 보유기간</h2>
@@ -22,8 +22,8 @@ export default function PrivacyPage() {
             접속 IP와 서비스 이용 로그는 인프라의 운영 및 보안 기능에서 처리될 수
             있습니다. API 호출량을 제한하기 위해 IP에서 만든 해시값과 호출 횟수를
             만료 시각과 함께 저장합니다. 해당 집계는 최대 24시간 동안 적용되고
-            만료된 집계는 후속 요청에서 정리합니다. 운영 로그와 백업의 실제
-            보유기간은 출시 전에 확정합니다.
+            만료된 집계는 후속 요청에서 정리합니다. 플랫폼 로그와 백업에
+            관한 제공자별 조건은 아래에 안내합니다.
           </p>
         </section>
         <section>
@@ -46,7 +46,7 @@ export default function PrivacyPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[36rem] border-collapse text-left text-xs leading-6">
               <caption className="mb-3 text-left">
-                저장 국가와 계약 조건 확인이 필요한 출시 준비 정보
+                서비스 제공자별 처리 항목과 보유 조건
               </caption>
               <thead>
                 <tr>
@@ -77,13 +77,13 @@ export default function PrivacyPage() {
                   <td className="border p-3">
                     {process.env.NEXT_PUBLIC_SUPABASE_COUNTRY ||
                       "대한민국 서울"}
-                    , 운영 지원 처리 국가는 계약 확인 후 확정
+                     (데이터베이스 저장 지역). 지원 업무의 처리 지역은 제공자의 개인정보 정책에 따릅니다.
                   </td>
                   <td className="border p-3">
                     호출량 집계용 IP 해시, 호출 횟수, 만료 시각. 공용 삽화 저장
                   </td>
                   <td className="border p-3">
-                    API 호출 시 암호화 통신. 만료된 집계는 후속 요청에서 정리
+                    API 호출 시 암호화 통신. 만료된 집계는 후속 요청에서 정리합니다. 백업이 적용되는 경우 Supabase의 요금제 및 백업 설정에 따라 보유됩니다.
                   </td>
                 </tr>
                 <tr>
@@ -98,15 +98,15 @@ export default function PrivacyPage() {
                     </a>
                   </td>
                   <td className="border p-3">
-                    미국 및 배포, 하위처리자 지역, 출시 전 확정
+                    미국 (검색 API 실행 지역). 웹 요청은 Vercel의 글로벌 네트워크를 거칠 수 있습니다.
                   </td>
                   <td className="border p-3">
                     요청 처리에 필요한 검색 정보와 접속 정보. 서비스
                     운영과 보안 목적
                   </td>
                   <td className="border p-3">
-                    접속, API 요청 시 암호화 통신. 요청 처리 동안, 보안 로그는
-                    실제 요금제의 설정 기간 확인 후 확정
+                    접속과 API 요청 시 암호화 통신. Vercel의 런타임 로그는 요금제와
+                    설정에 따라 최대 30일 보유될 수 있습니다.
                   </td>
                 </tr>
                 <tr>
@@ -121,7 +121,7 @@ export default function PrivacyPage() {
                     </a>
                   </td>
                   <td className="border p-3">
-                    미국 등 계약상 처리 지역, 별도 데이터 지역 설정 미적용
+                    미국 등 OpenAI의 API 데이터 처리 지역
                   </td>
                   <td className="border p-3">
                     계산된 사주와 시기 정보. 해설 생성 목적

@@ -74,6 +74,7 @@ export interface ServiceDependencies {
 export function createService(deps: ServiceDependencies) {
   return async function handle(request: Request): Promise<Response> {
     const origin = request.headers.get("origin");
+    const originAllowed = origin === new URL(request.url).origin || isAllowedOrigin(origin);
     const headers = new Headers({
       "Cache-Control": "no-store",
       Vary: "Origin",
@@ -81,11 +82,11 @@ export function createService(deps: ServiceDependencies) {
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "X-Content-Type-Options": "nosniff",
     });
-    if (origin && isAllowedOrigin(origin))
+    if (origin && originAllowed)
       headers.set("Access-Control-Allow-Origin", origin);
     const json = (body: unknown, status = 200) =>
       Response.json(body, { status, headers });
-    if (!isAllowedOrigin(origin))
+    if (!originAllowed)
       return json({ error: "허용되지 않은 요청입니다." }, 403);
     if (request.method === "OPTIONS")
       return new Response(null, { status: 204, headers });
