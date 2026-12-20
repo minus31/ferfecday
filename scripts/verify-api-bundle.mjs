@@ -9,6 +9,6 @@ const response = await handleService(
     body: JSON.stringify({ action: "search-list" }),
   }),
 );
-assert.equal(response.status, 401);
-assert.match((await response.json()).error, /로그인/);
-console.log("PASS: Vercel ESM API bundle loads and rejects unauthenticated requests");
+assert.equal(response.status, 400);
+assert.match((await response.json()).error, /지원하지 않는/);
+console.log("PASS: Vercel ESM API bundle loads and rejects retired account actions");

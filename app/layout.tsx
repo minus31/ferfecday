@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { AitDevtools } from "@/components/ait-devtools";
-import { AccountProvider } from "@/components/account-provider";
 import { SiteFooter } from "@/components/site-footer";
 
 import "./globals.css";
@@ -21,7 +20,7 @@ export default function RootLayout({
     <html lang="ko" suppressHydrationWarning>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <AitDevtools />
-        <AccountProvider>{children}</AccountProvider>
+        {children}
         <SiteFooter />
       </body>
     </html>

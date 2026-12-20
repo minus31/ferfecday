@@ -11,7 +11,7 @@ export function SiteFooter() {
       <nav className="flex flex-wrap gap-4" aria-label="서비스 정책">
         <Link href="/privacy">개인정보처리방침</Link>
         <Link href="/terms">이용약관</Link>
-        <a href={`mailto:${SUPPORT_EMAIL}`}>이용, 비밀번호 문의</a>
+        <a href={`mailto:${SUPPORT_EMAIL}`}>이용 문의</a>
       </nav>
       <p>
         운영자:{" "}

@@ -22,7 +22,7 @@ import { calculateElementQi } from "@/lib/saju/element-qi";
 import { calculateStrengthIndex } from "@/lib/saju/strength-index";
 import { calculateYongshin } from "@/lib/saju/yongshin";
 
-export const MAX_RANGE_DAYS = 3;
+import { MAX_RANGE_DAYS } from "@/lib/product";
 
 const PILLAR_NAMES = ["시주", "일주", "월주", "년주"];
 const STEM_HANGUL: Record<string, string> = {

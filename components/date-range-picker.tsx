@@ -15,7 +15,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-const MAX_RANGE_DAYS = 3;
+import { MAX_RANGE_DAYS } from "@/lib/product";
 
 interface DateRangePickerProps {
   value?: DateRange;

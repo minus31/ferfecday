@@ -1,4 +1,4 @@
-// 이전 생성 경로에서도 로그인, 소유권, 결제 검증을 동일하게 적용한다.
+// 이전 생성 경로에도 동일한 요청 검증과 사용량 제한을 적용한다.
 import { handleService } from "../lib/server/api-bundle.mjs";
 export { isAllowedOrigin } from "../lib/server/api-bundle.mjs";
 export {

@@ -1,20 +1,15 @@
 "use client";
 import * as React from "react";
 import { Sparkles } from "lucide-react";
-import { serviceRequest } from "@/lib/supabase-browser";
+import { serviceRequest } from "@/lib/service-browser";
 import type { ImageResult } from "@/lib/product";
 const requests = new Map<string, Promise<ImageResult>>();
-async function getPortrait(
-  searchId: string,
-  candidateId: string,
-  pillar: string,
-) {
+async function getPortrait(pillar: string) {
   if (!requests.has(pillar)) {
     const promise = (async () => {
       for (let attempt = 0; attempt < 60; attempt++) {
         const image = await serviceRequest<ImageResult>("image", {
-          searchId,
-          candidateId,
+          pillar,
         });
         if (image.status !== "pending") return image;
         await new Promise((resolve) => setTimeout(resolve, 4000));
@@ -31,13 +26,9 @@ async function getPortrait(
   return requests.get(pillar)!;
 }
 export function DayPillarPortrait({
-  searchId,
-  candidateId,
   pillar,
   label,
 }: {
-  searchId: string;
-  candidateId: string;
   pillar: string;
   label: string;
 }) {
@@ -50,7 +41,7 @@ export function DayPillarPortrait({
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
-        getPortrait(searchId, candidateId, pillar)
+        getPortrait(pillar)
           .then((image) => {
             if (active) setResult(image);
           })
@@ -65,7 +56,7 @@ export function DayPillarPortrait({
       active = false;
       observer.disconnect();
     };
-  }, [searchId, candidateId, pillar, retry]);
+  }, [pillar, retry]);
   return (
     <div ref={element} className="w-full shrink-0 sm:w-44">
       <div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-amber-50 to-primary/10">

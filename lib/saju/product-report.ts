@@ -387,12 +387,14 @@ export function reportGroundingIssues(bundle: ReportBundle, day: LuckyDay) {
 export function validateProductReport(
   value: unknown,
   day: LuckyDay,
+  { preview = false } = {},
 ): value is ReportBundle {
   if (!value || typeof value !== "object") return false;
   const bundle = value as ReportBundle;
+  const sectionCount = preview ? 1 : SECTION_TOPICS.length;
   if (
     !Array.isArray(bundle.sections) ||
-    bundle.sections.length !== SECTION_TOPICS.length ||
+    bundle.sections.length !== sectionCount ||
     !Array.isArray(bundle.periods) ||
     bundle.periods.length !== day.daewoon.length
   )
@@ -422,16 +424,15 @@ export function validateProductReport(
   )
     return false;
   if (
-    new Set(bundle.sections.map((s) => s.body)).size !== SECTION_TOPICS.length
+    new Set(bundle.sections.map((s) => s.body)).size !== sectionCount
   )
     return false;
   if (reportGroundingIssues(bundle, day).length) return false;
-  const health = bundle.sections.find((s) => s.id === "wellbeing")!.body;
-  if (
-    !/의료|의사/.test(health) ||
-    /간암|폐암|심장병|당뇨|고혈압|불임|단명/.test(health)
-  )
-    return false;
+  if (!preview) {
+    const health = bundle.sections.find((s) => s.id === "wellbeing")!.body;
+    if (!/의료|의사/.test(health) || /간암|폐암|심장병|당뇨|고혈압|불임|단명/.test(health))
+      return false;
+  }
   return bundle.periods.every(
     (period, index) =>
       period &&

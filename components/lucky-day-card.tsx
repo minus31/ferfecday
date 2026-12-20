@@ -8,12 +8,10 @@ import type { LuckyDay } from "@/lib/lucky-day-types";
 import { buildProductSummary } from "@/lib/saju/product-report";
 export function LuckyDayCard({
   day,
-  searchId,
   featured,
   onClick,
 }: {
   day: LuckyDay;
-  searchId: string;
   featured?: boolean;
   onClick?: () => void;
 }) {
@@ -24,8 +22,6 @@ export function LuckyDayCard({
     >
       <div className="flex flex-col gap-5 sm:flex-row">
         <DayPillarPortrait
-          searchId={searchId}
-          candidateId={day.id}
           pillar={day.dayPillar}
           label={day.dayPillarHangul}
         />

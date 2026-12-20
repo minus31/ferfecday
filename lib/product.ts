@@ -2,8 +2,8 @@ import type { LuckyDaysResponse } from "./lucky-day-types";
 import type { FriendlyReportSection } from "./saju/integrated-report";
 
 export const SUPPORT_EMAIL = "rouf____@naver.com";
-export const REPORT_PRICE = 3900;
-export const POLICY_VERSION = "2026-11-06";
+export const MAX_RANGE_DAYS = 7;
+export const POLICY_VERSION = "2026-12-20";
 export const REPORT_VERSION = "product-v5";
 export const SECTION_TOPICS = [
   ["core", "sparkles", "타고난 기질과 삶의 바탕"],
@@ -26,22 +26,9 @@ export interface SearchInput {
   gender: "M" | "F";
   location: string;
 }
-export interface SavedSearch {
-  id: string;
-  userId: string;
-  createdAt: string;
+export interface GuestSearch {
   input: SearchInput;
   result: LuckyDaysResponse;
-}
-export interface SearchView extends SavedSearch {
-  unlocked: boolean;
-}
-export interface SearchHistoryItem {
-  id: string;
-  createdAt: string;
-  input: SearchInput;
-  location: string;
-  count: number;
 }
 export interface PeriodReport {
   index: number;

@@ -1,5 +1,5 @@
 import { SiteHeader } from "@/components/site-header";
-import { POLICY_VERSION, REPORT_PRICE, SUPPORT_EMAIL } from "@/lib/product";
+import { POLICY_VERSION, SUPPORT_EMAIL } from "@/lib/product";
 export default function TermsPage() {
   return (
     <>
@@ -22,37 +22,18 @@ export default function TermsPage() {
           </p>
         </section>
         <section>
-          <h2 className="text-xl font-semibold">계정과 결과 저장</h2>
+          <h2 className="text-xl font-semibold">비회원 이용과 무료 열람</h2>
           <p>
-            고유한 닉네임으로 가입하고 비밀번호를 안전하게 관리해 주세요. 이메일 인증 없이 계정을 만들 수 있습니다.
-            같은 계정으로 이전 결과를 다시 조회할 수 있습니다. 타인 계정에
-            접근하거나 인증을 우회하는 행위는 허용되지 않습니다. 비밀번호를
-            분실하면 {SUPPORT_EMAIL}로 문의할 수 있습니다. 계정 탈퇴 시 저장
-            결과는 삭제되며 복구할 수 없습니다.
-          </p>
-        </section>
-        <section>
-          <h2 className="text-xl font-semibold">무료 열람과 유료 상품</h2>
-          <p>
-            사주표, 오행, 신살, 용신, 신강과 신약, 대운 해설과 사주 해석 첫 장은
-            무료로 제공합니다. 유료 상품은 검색 1건에 포함된 최대 10개 후보의
-            나머지 사주 해설 열람권이며 예정 판매가는{" "}
-            {REPORT_PRICE.toLocaleString("ko-KR")}원입니다. 다른 검색에는 별도
-            열람권이 필요합니다. 계정 유지와 서비스 제공 기간 동안 이전 결과에서
-            다시 볼 수 있습니다.
-          </p>
-          <p>
-            현재 결제 연결은 준비 중으로 실제 대금을 받지 않습니다. PG 연동 후
-            판매자 정보, 결제 방식, 공급 시점, 청약철회와 환불 조건을 결제
-            화면에 명확히 안내한 뒤 판매합니다. 디지털 콘텐츠 공급과 청약철회
-            제한에 필요한 고지, 동의 절차는 관련 법령에 따라 마련하며 본
-            약관만으로 법정 권리를 배제하지 않습니다.
+            계정 없이 출산 후보일을 검색할 수 있습니다. 최근 검색 결과는 현재
+            브라우저 탭에서 새로고침해도 열 수 있으며, 새로 검색하면 덮어씁니다.
+            사주표, 오행, 신살, 용신, 신강과 신약, 대운 해설, 사주 해석 첫 장을
+            무료로 제공합니다.
           </p>
         </section>
         <section>
           <h2 className="text-xl font-semibold">오류와 이용 문의</h2>
           <p>
-            계산 오류, 저장 결과 접근 문제, 개인정보와 결제 관련 문의는{" "}
+            계산 오류, 결과 접근 문제, 개인정보 관련 문의는{" "}
             <a className="underline" href={`mailto:${SUPPORT_EMAIL}`}>
               {SUPPORT_EMAIL}
             </a>
@@ -66,18 +47,6 @@ export default function TermsPage() {
           <p>
             운영자:{" "}
             {process.env.NEXT_PUBLIC_OPERATOR_NAME || "공개 출시 전 등록 예정"}
-            <br />
-            사업자등록번호:{" "}
-            {process.env.NEXT_PUBLIC_BUSINESS_NUMBER ||
-              "유료 판매 전 등록 예정"}
-            <br />
-            사업장 주소:{" "}
-            {process.env.NEXT_PUBLIC_BUSINESS_ADDRESS ||
-              "유료 판매 전 등록 예정"}
-            <br />
-            통신판매업 신고:{" "}
-            {process.env.NEXT_PUBLIC_COMMERCE_NUMBER ||
-              "유료 판매 전 해당 의무 확인 및 등록 예정"}
           </p>
         </section>
       </main>

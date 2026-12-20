@@ -9,8 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { serviceRequest } from "@/lib/supabase-browser";
-import { REPORT_PRICE, type ReportView } from "@/lib/product";
+import { serviceRequest } from "@/lib/service-browser";
+import type { ReportView, SearchInput } from "@/lib/product";
 import type { LuckyDay, LuckyPillar } from "@/lib/lucky-day-types";
 import { strengthDescription } from "@/lib/saju/product-report";
 import {
@@ -435,65 +435,29 @@ function FortuneFlow({
 }
 export function LuckyDayDetailDialog({
   day,
-  searchId,
+  input,
   open,
   onOpenChange,
 }: {
   day: LuckyDay;
-  searchId: string;
+  input: SearchInput;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const [report, setReport] = React.useState<ReportView | null>(null),
     [error, setError] = React.useState("");
-  const [retry, setRetry] = React.useState(0),
-    [checkout, setCheckout] = React.useState("");
-  const [paying, setPaying] = React.useState(false);
+  const [retry, setRetry] = React.useState(0);
   React.useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
     setError("");
-    const load = async (attempt: number) => {
-      try {
-        const result = await serviceRequest<ReportView | { pending: true }>(
-          "report",
-          { searchId, candidateId: day.id },
-          controller.signal,
-        );
-        if ("pending" in result) {
-          if (attempt >= 75)
-            throw new Error(
-              "해설을 준비하는 데 시간이 더 필요합니다. 잠시 후 다시 열어 주세요.",
-            );
-          timer = setTimeout(() => void load(attempt + 1), 4000);
-        } else setReport(result);
-      } catch (error) {
-        if (!controller.signal.aborted) setError((error as Error).message);
-      }
-    };
-    void load(0);
-    return () => {
-      controller.abort();
-      if (timer) clearTimeout(timer);
-    };
-  }, [open, searchId, day.id, retry]);
-  async function pay() {
-    setPaying(true);
-    setCheckout("");
-    try {
-      const result = await serviceRequest<{ status: string; message?: string }>(
-        "checkout",
-        { searchId },
-      );
-      if (result.status === "unlocked") setRetry((value) => value + 1);
-      else setCheckout(result.message || "결제 기능을 준비 중입니다.");
-    } catch (error) {
-      setCheckout((error as Error).message);
-    } finally {
-      setPaying(false);
-    }
-  }
+    serviceRequest<ReportView>("report", { input, candidateId: day.id }, controller.signal)
+      .then(setReport)
+      .catch((error) => {
+        if (!controller.signal.aborted) setError(error.message);
+      });
+    return () => controller.abort();
+  }, [open, input, day.id, retry]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[94dvh] w-[calc(100vw-1rem)] max-w-4xl overflow-y-auto overflow-x-hidden p-3 pt-12 sm:p-8">
@@ -552,30 +516,9 @@ export function LuckyDayDetailDialog({
               ))}
               {!report.unlocked && (
                 <>
-                  <div className="rounded-xl border border-primary/25 bg-primary/5 p-5 text-center">
-                    <LockKeyhole className="mx-auto mb-3 size-6 text-primary" />
-                    <h4 className="font-semibold">
-                      학업, 적성부터 성인이 된 이후의 삶까지
-                    </h4>
-                    <p className="my-3 text-sm leading-7 text-muted-foreground">
-                      이 검색에 포함된 모든 후보의 12개 주제 해설을 함께
-                      열어보세요. 한 번 열린 결과는 이전 결과 조회에서 다시 볼
-                      수 있습니다.
-                    </p>
-                    <Button onClick={pay} disabled={paying}>
-                      {paying
-                        ? "확인 중…"
-                        : `${REPORT_PRICE.toLocaleString("ko-KR")}원으로 전체 해설 열기`}
-                    </Button>
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      결제 연결 준비 중, 현재는 실제로 청구되지 않습니다.
-                    </p>
-                    {checkout && (
-                      <p role="status" className="mt-3 text-sm leading-6">
-                        {checkout}
-                      </p>
-                    )}
-                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    나머지 주제의 해설은 추후 제공될 예정입니다.
+                  </p>
                   {report.lockedSections.map((section) => (
                     <article key={section.id} className="rounded-xl border p-4">
                       <h4 className="flex items-center gap-2 text-sm font-semibold">
@@ -591,7 +534,7 @@ export function LuckyDayDetailDialog({
                         <div className="h-3 w-3/4 rounded bg-muted-foreground/20" />
                       </div>
                       <p className="sr-only">
-                        결제 후 열람할 수 있는 해설입니다.
+                        추후 제공될 해설입니다.
                       </p>
                     </article>
                   ))}

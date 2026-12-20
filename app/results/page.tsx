@@ -1,22 +1,17 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
-import { useAccount } from "@/components/account-provider";
 import { LuckyDayCard } from "@/components/lucky-day-card";
 import { LuckyDayDetailDialog } from "@/components/lucky-day-detail-dialog";
-import { serviceRequest } from "@/lib/supabase-browser";
+import { GUEST_SEARCH_KEY } from "@/lib/service-browser";
 import type { LuckyDay } from "@/lib/lucky-day-types";
-import type { SearchView } from "@/lib/product";
-function ResultsContent() {
-  const params = useSearchParams(),
-    searchId = params.get("search");
-  const { session, ready, error: authError } = useAccount();
-  const [search, setSearch] = React.useState<SearchView | null>(null);
+import type { GuestSearch } from "@/lib/product";
+export default function ResultsPage() {
+  const [search, setSearch] = React.useState<GuestSearch | null>(null);
   const [selected, setSelected] = React.useState<LuckyDay | null>(null);
-  const [error, setError] = React.useState("");
+  const [ready, setReady] = React.useState(false);
   const detailHistory = React.useRef(false);
   React.useEffect(() => {
     const close = () => {
@@ -24,29 +19,15 @@ function ResultsContent() {
       setSelected(null);
     };
     window.addEventListener("popstate", close);
+    try {
+      const stored = sessionStorage.getItem(GUEST_SEARCH_KEY);
+      if (stored) setSearch(JSON.parse(stored) as GuestSearch);
+    } catch {
+      setSearch(null);
+    }
+    setReady(true);
     return () => window.removeEventListener("popstate", close);
   }, []);
-  React.useEffect(() => {
-    setSearch(null);
-    setSelected(null);
-    setError("");
-    if (!ready) return;
-    if (!searchId) {
-      setError("저장된 검색 번호가 없습니다. 홈에서 새로 검색해 주세요.");
-      return;
-    }
-    if (!session) {
-      setError(authError || "로그인 후 이전 결과 조회에서 다시 열어 주세요.");
-      return;
-    }
-    const controller = new AbortController();
-    serviceRequest<SearchView>("search-get", { searchId }, controller.signal)
-      .then(setSearch)
-      .catch((error) => {
-        if (error.name !== "AbortError") setError(error.message);
-      });
-    return () => controller.abort();
-  }, [searchId, session?.user.id, ready, authError]);
   function select(day: LuckyDay) {
     if (!detailHistory.current) {
       window.history.pushState(
@@ -67,14 +48,12 @@ function ResultsContent() {
   }
   return (
     <>
+      <SiteHeader />
       <main className="page-shell flex-1 space-y-6 py-8">
         <section className="surface-card space-y-4 p-6">
           <div className="flex flex-wrap gap-3">
             <Button asChild variant="ghost">
               <Link href="/">← 다시 선택하기</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/history">이전 결과 조회</Link>
             </Button>
           </div>
           <p className="eyebrow">우리 아이의 시작을 그려보는 시간</p>
@@ -93,9 +72,7 @@ function ResultsContent() {
                 폭을 넓혔어요.
               </p>
               <p className="text-xs text-primary">
-                {search.unlocked
-                  ? "이 검색의 전체 해설을 열람할 수 있습니다."
-                  : "사주 해석 첫 장과 사주표, 대운 해설을 무료로 볼 수 있습니다."}
+                사주 해석 첫 장과 사주표, 대운 해설을 무료로 볼 수 있습니다.
               </p>
             </>
           )}
@@ -105,17 +82,13 @@ function ResultsContent() {
             주세요.
           </p>
         </section>
-        {error ? (
-          <section role="alert" className="surface-card space-y-4 p-6">
-            <p>{error}</p>
-            <Button asChild>
-              <Link href="/account">로그인하기</Link>
-            </Button>
-          </section>
+        {!ready ? (
+          <p role="status" className="soft-panel">결과를 불러오고 있어요…</p>
         ) : !search ? (
-          <p role="status" className="soft-panel">
-            저장된 결과를 불러오고 있어요…
-          </p>
+          <section role="alert" className="surface-card space-y-4 p-6">
+            <p>이 탭에 검색 결과가 없습니다. 홈에서 새로 검색해 주세요.</p>
+            <Button asChild><Link href="/">길일 다시 찾기</Link></Button>
+          </section>
         ) : (
           <section className="space-y-4">
             <h2 className="text-sm font-semibold">
@@ -124,7 +97,6 @@ function ResultsContent() {
             {search.result.results.map((day) => (
               <LuckyDayCard
                 key={day.id}
-                searchId={search.id}
                 day={day}
                 featured={day.rank === 1}
                 onClick={() => select(day)}
@@ -135,23 +107,13 @@ function ResultsContent() {
       </main>
       {search && selected && (
         <LuckyDayDetailDialog
-          key={`${search.id}:${selected.id}`}
-          searchId={search.id}
+          key={selected.id}
+          input={search.input}
           day={selected}
           open={!!selected}
           onOpenChange={close}
         />
       )}
-    </>
-  );
-}
-export default function ResultsPage() {
-  return (
-    <>
-      <SiteHeader />
-      <React.Suspense fallback={<p className="p-10">결과 확인 중…</p>}>
-        <ResultsContent />
-      </React.Suspense>
     </>
   );
 }

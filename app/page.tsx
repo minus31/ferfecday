@@ -19,6 +19,9 @@ import {
   type BirthLocation,
 } from "@/lib/birth-options";
 
+import type { GuestSearch } from "@/lib/product";
+import { GUEST_SEARCH_KEY, serviceRequest } from "@/lib/service-browser";
+
 const highlights = [
   { label: "상위 10개 후보", icon: Star },
   { label: "사주 기반 해설", icon: Compass },
@@ -33,18 +36,34 @@ export default function HomePage() {
     getBirthLocation(DEFAULT_BIRTH_LOCATION_ID),
   );
 
-  const canSubmit = Boolean(range?.from && range?.to && location);
+  const [agreed, setAgreed] = React.useState(false);
+  const [transferAgreed, setTransferAgreed] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const canSubmit = Boolean(range?.from && range.to && location && agreed && transferAgreed);
 
-  const handleSubmit = () => {
-    if (!range?.from || !range?.to || !location) return;
-    const params = new URLSearchParams({
-      from: format(range.from, "yyyy-MM-dd"),
-      to: format(range.to, "yyyy-MM-dd"),
-      gender,
-      location: location.id,
-    });
-    router.push(`/account?mode=signup&${params.toString()}`);
-  };
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canSubmit || submitting || !range?.from || !range.to || !location) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      const search = await serviceRequest<GuestSearch>("search-create", {
+        input: {
+          from: format(range.from, "yyyy-MM-dd"),
+          to: format(range.to, "yyyy-MM-dd"),
+          gender,
+          location: location.id,
+        },
+      });
+      sessionStorage.setItem(GUEST_SEARCH_KEY, JSON.stringify(search));
+      router.push("/results");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "검색을 완료하지 못했습니다.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -88,7 +107,7 @@ export default function HomePage() {
           </div>
 
           <div className="surface-card p-5 sm:p-7">
-            <div className="space-y-5">
+            <form className="space-y-5" onSubmit={handleSubmit}>
               <DateRangePicker value={range} onChange={setRange} />
 
               <div className="space-y-2">
@@ -124,21 +143,38 @@ export default function HomePage() {
 
               <p className="rounded-xl bg-secondary/60 p-3 text-xs leading-6 text-muted-foreground">
                 해설과 상징 이미지는 생성형 AI로 작성됩니다. 사주는 미래를
-                보장하지 않으며, 출산 일정은 의료진과 먼저 상의해 주세요. 다음
-                단계에서 계정을 만들면 검색 결과를 다시 볼 수 있습니다.
+                보장하지 않으며, 출산 일정은 의료진과 먼저 상의해 주세요.
               </p>
-              <Button
-                size="xl"
-                className="w-full"
-                disabled={!canSubmit}
-                onClick={handleSubmit}
-              >
-                길일 찾기
+              <div className="space-y-3 text-sm">
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={agreed}
+                    onChange={(event) => setAgreed(event.target.checked)}
+                  />
+                  <span>
+                    <Link className="underline" href="/terms" target="_blank">이용약관</Link>과{" "}
+                    <Link className="underline" href="/privacy" target="_blank">개인정보처리방침</Link>에 동의합니다.
+                  </span>
+                </label>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={transferAgreed}
+                    onChange={(event) => setTransferAgreed(event.target.checked)}
+                  />
+                  <span>
+                    <Link className="underline" href="/privacy#overseas" target="_blank">국외이전 안내</Link>를 확인하고 동의합니다.
+                  </span>
+                </label>
+              </div>
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              <Button type="submit" size="xl" className="w-full" disabled={!canSubmit || submitting}>
+                {submitting ? "길일을 찾고 있어요…" : "길일 찾기"}
               </Button>
-              <Button variant="outline" className="w-full" asChild>
-                <Link href="/history">이전 결과 조회</Link>
-              </Button>
-            </div>
+            </form>
           </div>
         </section>
       </main>
