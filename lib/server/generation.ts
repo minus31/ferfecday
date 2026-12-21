@@ -1,9 +1,11 @@
 import type { LuckyDay } from "../lucky-day-types";
-import { REPORT_VERSION, SECTION_TOPICS, type ReportBundle } from "../product";
+import { SECTION_TOPICS, type ReportBundle, type ReportUpdate } from "../product";
+import { streamLines } from "../stream-lines";
 import { getDayPillarProfile } from "../saju/day-pillar-profiles";
 import {
   buildProductReport,
-  validateProductReport,
+  validateReportSection,
+  validateReportPeriod,
 } from "../saju/product-report";
 import { buildDaewoonInterpretations } from "../saju/daewoon-knowledge";
 import { SAJU_REPORT_MODEL } from "../saju/report-model";
@@ -13,16 +15,11 @@ import {
   buildSixStepAnalysis,
 } from "../saju/natal-evidence";
 
-export const PRODUCT_INSTRUCTIONS = `당신은 부모가 앞으로 만나게 될 자녀의 기질과 삶을 그려보도록 돕는 한국어 출산 택일 서비스의 해설가입니다.
-한 번의 응답으로 사주 해석 첫 장(core, 아이콘 sparkles)과 제공된 모든 대운의 해설을 함께 완성합니다. 각 시기의 초점이 중복되거나 모순되지 않게 하세요.
-각 장에서 사용한 해석은 입력된 원국의 구체적인 글자, 위치, 십성 또는 기운을 근거로 삼으세요. 일주만 같아도 월지와 시주가 다르면 다른 설명이 나와야 합니다. 입력에 없는 십성, 합충, 뿌리, 격국 성패, 지장간 암합을 만들어 내지 마세요.
-분석 순서: ① 일간, 월지의 계절 도움, 지지의 같은 오행 뿌리, 돕는 천간과 기존 강약 판정 ② 월지 본기 십성과 천간 투출 여부를 통한 사회적 쓰임의 단서 ③ 실제 오행의 치우침과 완화할 기운 ④ 제공된 조후/억부 용신과 원국에 있는지 여부 ⑤ 천간, 지지, 지장간의 확인된 관계 ⑥ 원국과 제공된 대운, 세운 자료의 상호작용. 격국의 성패, 암합, 대운과 원국의 합충을 별도 계산하지 않았다면 확정하지 마세요.
-첫 장에는 제공된 일주의 한글 또는 한자 표기를 그대로 넣고, 태어난 계절과 전체 기질이 만나는 모습을 설명하세요. 일주, 월지, 오행, 십성, 합충, 용신 중 주제에 맞는 근거를 두 가지 이상 연결하고 전문 용어 뒤에 쉬운 뜻을 붙이세요. 식상생재, 관인상생, 식신제살은 구성 요소의 존재만으로 성립하지 않으므로, 별도 성립 판정이 없는 이 보고서에서는 해당 조합명을 쓰지 마세요.
-퍼센트, 수치 비율, SI, 편차, 계산 점수, 내부 코드, '이 날짜에서는', '이 날짜를 선택하면', '프로필에서는', '입력값'은 제목과 본문 모두 금지합니다. 강약을 말할 때에는 오행이나 십성의 실제 위치와 계절을 함께 적고, '든든하게 받치는 기운' 같은 관용 문구를 반복하지 마세요.
-첫 장과 대운은 각 550~1100자로 작성하고, 3~4문단을 빈 줄로 구분하세요. 미사여구나 반복 대신 근거, 상호작용, 구체적인 생활 장면, 강점의 과사용과 보완을 담으세요.
-서로 다른 기준을 억지로 대비하지 말고 자연스러운 한국어의 한 문장에 한 의미를 담으세요. '다섯 오행이 모두 있으니 모든 경험을 잘 받아들인다'처럼 구성에서 바로 나오지 않는 인과를 금지합니다. 같은 설명을 주제만 바꿔 반복하지 마세요.
-각 대운 본문에는 해당 대운의 한글 또는 한자 간지 표기를 그대로 넣으세요. 모든 대운은 천간과 지지 성향이 타고난 장점과 보완점에 무엇을 더하는지 설명하고 해당 연도 흐름과 활용법을 연결합니다. 청소년기와 성인기가 걸친 구간은 앞뒤를 구분하세요. 19세 이후 아기, 아이, 훈육 대신 당사자, 성인이 된 자녀로 쓰고 일, 독립, 관계, 생활 기반을 다루세요.
-운명, 성취, 질병, 사고, 재산, 결혼을 확정하거나 부모의 불안과 죄책감을 자극하지 마세요. 제작 과정 설명과 인사는 생략하세요.`;
+export const PRODUCT_INSTRUCTIONS = `사주를 모르는 부모가 아이를 이해하는 데 쓸 수 있는 쉬운 한국어 보고서를 쓰세요.
+제공된 사주 자료에서 확인되는 특징을 바탕으로 사주 해석 12장과 각 대운의 해설을 작성합니다. 분석은 내부에서만 하세요. 본문에는 한자, 전문 용어, 십성 이름, 계산 점수나 비율을 쓰지 마세요.
+각 장은 이 아이에게 나타날 수 있는 행동이나 반응으로 시작하세요. 집, 학교, 놀이, 친구 관계에서 부모가 관찰할 수 있는 장면을 적어도 하나 들고, 도움이 될 행동이 있으면 구체적으로 말하세요. 어린 아이와 성인 자녀의 사례는 나이에 맞게 구분하세요. 대운에는 제공한 순서와 index를 그대로 쓰고, 각 시기에 해 볼 만한 경험이나 선택의 예를 들어 주세요.
+제목은 쉬운 말로 쓰고, 본문은 180~350자 안에서 두세 문단으로 나누세요. 문단 사이에는 빈 줄을 넣으세요. 장마다 서로 다른 특징과 사례를 다루세요.
+사주는 참고용 해석입니다. 타고난 성격, 성적, 결혼, 재산, 질병이나 사고를 확정하지 마세요. 생활 리듬 장에서는 건강이나 발달에 관한 걱정을 의료 전문가와 상의할 수 있다고 안내하세요. 아이와 보호자를 평가하거나 불안을 자극하는 표현은 피하세요.`;
 
 export function resolveAIProvider(env: Record<string, string | undefined>) {
   const model = env.OPENAI_SAJU_MODEL || SAJU_REPORT_MODEL;
@@ -66,17 +63,17 @@ export function reportSchema(day: LuckyDay) {
     properties: {
       sections: {
         type: "array",
-        minItems: 1,
-        maxItems: 1,
+        minItems: SECTION_TOPICS.length,
+        maxItems: SECTION_TOPICS.length,
         items: {
           type: "object",
           additionalProperties: false,
           required: ["id", "icon", "title", "body"],
           properties: {
-            id: { type: "string", enum: [SECTION_TOPICS[0][0]] },
+            id: { type: "string", enum: SECTION_TOPICS.map(([id]) => id) },
             icon: {
               type: "string",
-              enum: [SECTION_TOPICS[0][1]],
+              enum: SECTION_TOPICS.map(([, icon]) => icon),
             },
             title: { type: "string" },
             body: { type: "string" },
@@ -101,9 +98,47 @@ export function reportSchema(day: LuckyDay) {
     },
   };
 }
-export async function generateReport(day: LuckyDay): Promise<ReportBundle> {
+// Structured Outputs contains two arrays of objects inside the root object.
+function reportEntries() {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let entry: string | undefined;
+
+  return function* push(delta: string): Generator<unknown> {
+    for (const char of delta) {
+      if (entry !== undefined) entry += char;
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (char === "\\") escaped = true;
+        else if (char === '"') inString = false;
+      } else if (char === '"') {
+        inString = true;
+      } else if (char === "{") {
+        if (++depth === 2) entry = "{";
+      } else if (char === "}") {
+        if (depth-- === 2 && entry !== undefined) {
+          const item: unknown = JSON.parse(entry);
+          entry = undefined;
+          yield item;
+        }
+      }
+    }
+  };
+}
+
+export async function generateReport(
+  day: LuckyDay,
+  publish?: (update: Exclude<ReportUpdate, { type: "done" }>) => void,
+  signal?: AbortSignal,
+): Promise<ReportBundle> {
   const provider = resolveAIProvider(process.env);
-  if (!provider) return buildProductReport(day);
+  const fallback = buildProductReport(day);
+  if (!provider) return fallback;
+  const push = reportEntries();
+  const sections = new Map<string, ReportBundle["sections"][number]>();
+  const periods = new Map<number, ReportBundle["periods"][number]>();
+  const requestSignal = AbortSignal.timeout(240_000);
   const p = getDayPillarProfile(day.dayPillar)!;
   const {
     sourceUrl: _url,
@@ -127,12 +162,12 @@ export async function generateReport(day: LuckyDay): Promise<ReportBundle> {
     periods: day.daewoon,
     annualFortunes: day.annualFortunes,
     analysis: buildDaewoonInterpretations(day),
-    section: SECTION_TOPICS[0],
+    sections: SECTION_TOPICS,
   };
   try {
     const response = await fetch(provider.url, {
       method: "POST",
-      signal: AbortSignal.timeout(260_000),
+      signal: signal ? AbortSignal.any([signal, requestSignal]) : requestSignal,
       headers: {
         Authorization: `Bearer ${provider.apiKey}`,
         "Content-Type": "application/json",
@@ -142,6 +177,7 @@ export async function generateReport(day: LuckyDay): Promise<ReportBundle> {
         instructions: PRODUCT_INSTRUCTIONS,
         input: JSON.stringify(evidence),
         store: false,
+        stream: true,
         max_output_tokens: 32000,
         text: {
           format: {
@@ -153,14 +189,34 @@ export async function generateReport(day: LuckyDay): Promise<ReportBundle> {
         },
       }),
     });
-    if (!response.ok) return buildProductReport(day);
-    const generated = extractResponseJson(await response.json());
-    return validateProductReport(generated, day, { preview: true })
-      ? { ...generated, source: "ai", version: REPORT_VERSION }
-      : buildProductReport(day);
+    if (!response.ok || !response.body) return fallback;
+    for await (const line of streamLines(response.body)) {
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") break;
+      const event = JSON.parse(data);
+      if (event.type !== "response.output_text.delta" || typeof event.delta !== "string") continue;
+      for (const entry of push(event.delta)) {
+        if (validateReportSection(entry, day) && !sections.has(entry.id)) {
+          sections.set(entry.id, entry);
+          publish?.({ type: "section", value: entry, source: "ai" });
+        } else if (validateReportPeriod(entry, day) && !periods.has(entry.index)) {
+          periods.set(entry.index, entry);
+          publish?.({ type: "period", value: entry, source: "ai" });
+        }
+      }
+    }
   } catch {
-    return buildProductReport(day);
+    if (signal?.aborted) throw signal.reason;
   }
+  const generatedCount = sections.size + periods.size;
+  return {
+    ...fallback,
+    sections: fallback.sections.map((section) => sections.get(section.id) ?? section),
+    periods: fallback.periods.map((period) => periods.get(period.index) ?? period),
+    source: generatedCount === 0 ? "local"
+      : generatedCount === fallback.sections.length + fallback.periods.length ? "ai" : "mixed",
+  };
 }
 export function buildImagePrompt(dayPillar: string) {
   const p = getDayPillarProfile(dayPillar);

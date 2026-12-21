@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { calculateLuckyDays, parseDateParam } from "../lucky-days";
-import { MAX_RANGE_DAYS, POLICY_VERSION, projectReport, type SearchInput } from "../product";
+import { MAX_RANGE_DAYS, POLICY_VERSION, REPORT_STREAM_TYPE, type ReportUpdate, type ReportBundle, type SearchInput } from "../product";
 import { DAY_PILLARS } from "../saju/day-pillar-profiles";
 import { buildProductReport } from "../saju/product-report";
 import { createDatabase, type Database } from "./database";
@@ -71,6 +71,42 @@ export interface ServiceDependencies {
   report: typeof generateReport;
   image: typeof generateImage;
 }
+function reportStream(
+  render: (publish: (update: ReportUpdate) => void, signal: AbortSignal) => Promise<ReportBundle>,
+  requestSignal: AbortSignal,
+) {
+  const cancellation = new AbortController();
+  const signal = AbortSignal.any([requestSignal, cancellation.signal]);
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const sectionIds = new Set<string>();
+      const periodIndices = new Set<number>();
+      function publish(update: ReportUpdate) {
+        if (signal.aborted) return;
+        if (update.type === "section") sectionIds.add(update.value.id);
+        if (update.type === "period") periodIndices.add(update.value.index);
+        controller.enqueue(encoder.encode(JSON.stringify(update) + "\n"));
+      }
+      try {
+        const report = await render(publish, signal);
+        const source = report.source === "ai" ? "ai" : "local";
+        for (const value of report.sections)
+          if (!sectionIds.has(value.id)) publish({ type: "section", value, source });
+        for (const value of report.periods)
+          if (!periodIndices.has(value.index)) publish({ type: "period", value, source });
+        publish({ type: "done" });
+        if (!cancellation.signal.aborted) controller.close();
+      } catch (error) {
+        if (!cancellation.signal.aborted) controller.error(error);
+      }
+    },
+    cancel(reason) {
+      cancellation.abort(reason);
+    },
+  });
+}
+
 export function createService(deps: ServiceDependencies) {
   return async function handle(request: Request): Promise<Response> {
     const origin = request.headers.get("origin");
@@ -127,8 +163,17 @@ export function createService(deps: ServiceDependencies) {
         if (!day) throw new HttpError(404, "해당 검색의 후보를 찾을 수 없습니다.");
 
         const canGenerate = await db.rateLimit("guest:report:daily", 100, 86400);
-        const report = canGenerate ? await deps.report(day) : buildProductReport(day);
-        return json(projectReport(report, false));
+        if (request.headers.get("accept")?.includes(REPORT_STREAM_TYPE)) {
+          headers.set("Content-Type", `${REPORT_STREAM_TYPE}; charset=utf-8`);
+          headers.append("Vary", "Accept");
+          return new Response(reportStream(
+            async (publish, signal) => canGenerate ? deps.report(day, publish, signal) : buildProductReport(day),
+            request.signal,
+          ), { headers });
+        }
+        const report = canGenerate ? await deps.report(day, undefined, request.signal) : buildProductReport(day);
+        headers.append("Vary", "Accept");
+        return json({ ...report, unlocked: true, lockedSections: [] });
       }
 
       const index = DAY_PILLARS.indexOf(body.pillar as (typeof DAY_PILLARS)[number]);

@@ -6,7 +6,13 @@ import { memoryDatabase } from "./product-test-fixtures";
 const database = memoryDatabase();
 const handle = createService({
   database: () => database,
-  report: async (day) => buildProductReport(day),
+  report: async (day, publish) => {
+    const report = buildProductReport(day);
+    const [first] = report.sections;
+    publish?.({ type: "section", value: first, source: "local" });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    return report;
+  },
   image: async () => null,
 });
 
@@ -24,5 +30,14 @@ createServer(async (req, res) => {
     body,
   }));
   res.writeHead(response.status, Object.fromEntries(response.headers));
-  res.end(await response.text());
+  if (response.body) {
+    const reader = response.body.getReader();
+    res.once("close", () => void reader.cancel());
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      res.write(value);
+    }
+  }
+  res.end();
 }).listen(8788, "127.0.0.1");

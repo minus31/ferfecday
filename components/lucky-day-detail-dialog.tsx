@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { LockKeyhole, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -9,8 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { serviceRequest } from "@/lib/service-browser";
-import type { ReportView, SearchInput } from "@/lib/product";
+import { loadReport } from "@/lib/service-browser";
+import { SECTION_TOPICS, type PeriodReport, type ReportUpdate, type SearchInput } from "@/lib/product";
 import type { LuckyDay, LuckyPillar } from "@/lib/lucky-day-types";
 import { strengthDescription } from "@/lib/saju/product-report";
 import {
@@ -27,6 +27,14 @@ const ELEMENTS = {
   metal: "금",
   water: "수",
 };
+type Element = keyof typeof ELEMENTS;
+const AXES_BY_DAY_MASTER = {
+  tree: ["tree", "fire", "earth", "metal", "water"],
+  fire: ["fire", "earth", "metal", "water", "tree"],
+  earth: ["earth", "metal", "water", "fire", "tree"],
+  metal: ["metal", "water", "earth", "fire", "tree"],
+  water: ["water", "tree", "fire", "earth", "metal"],
+} satisfies Record<Element, Element[]>;
 const COLORS = {
   tree: "#21734a",
   fire: "#ae3e4c",
@@ -158,7 +166,8 @@ function SajuTable({ day }: { day: LuckyDay }) {
   );
 }
 function Elements({ day }: { day: LuckyDay }) {
-  const keys = Object.keys(ELEMENTS) as Array<keyof typeof ELEMENTS>;
+  const keys = AXES_BY_DAY_MASTER[day.strength.dayMasterElement];
+  const axisLabels = keys.map((key) => ELEMENTS[key]).join(", ");
   const points = keys.map((key, i) => {
     const angle = ((-90 + i * 72) * Math.PI) / 180;
     return { key, x: 50 + 28 * Math.cos(angle), y: 50 + 28 * Math.sin(angle) };
@@ -197,7 +206,7 @@ function Elements({ day }: { day: LuckyDay }) {
           viewBox="0 0 100 100"
           className="mx-auto w-full max-w-xs"
           role="img"
-          aria-label="다섯 오행의 상대적인 강약"
+          aria-label={`다섯 오행의 상대적인 강약, 위에서 시계 방향으로 ${axisLabels}`}
         >
           <title>오행의 상대적인 강약과 네 단계 오각형 눈금</title>
           {[0.25, 0.5, 0.75, 1].map((size) => (
@@ -249,8 +258,8 @@ function Elements({ day }: { day: LuckyDay }) {
         </svg>
         <div className="space-y-3 text-sm leading-7">
           <p>
-            오각형은 목, 화, 토, 금, 수의 상대적인 배치를 보여줍니다. 안쪽의
-            눈금은 비교를 돕기 위한 것이며 점수는 아닙니다.
+            오각형의 맨 위에 본원인 {ELEMENTS[keys[0]]}을 두고, 시계 방향으로{" "}
+            {axisLabels} 순서로 배치했습니다. 중심에서 멀수록 해당 오행의 비중이 큽니다.
           </p>
           <p>
             일간 {readableCharacter(day.pillars[1].stem)}을 기준으로 각 기운이 어떤 역할을 하는지는
@@ -350,18 +359,17 @@ function Stars({ day }: { day: LuckyDay }) {
 }
 function FortuneFlow({
   day,
-  report,
+  periods,
 }: {
   day: LuckyDay;
-  report: ReportView | null;
+  periods: PeriodReport[];
 }) {
   const [selected, setSelected] = React.useState(day.daewoon[0]?.index || 1);
   const period = getDaewoonPeriod(day, selected);
   return (
     <Section title="대운과 세운">
       <p className="text-sm leading-7 text-muted-foreground">
-        전체 대운의 해설은 보고서와 함께 한 번에 준비됩니다. 아래 연령을
-        선택하면 해당 시기의 세운을 볼 수 있습니다.
+        준비된 시기부터 해설을 볼 수 있어요. 아래 연령을 선택하면 해당 시기의 세운이 표시됩니다.
       </p>
       <div className="mt-4 flex gap-2 overflow-x-auto pb-3">
         {day.daewoon.map((item) => (
@@ -384,26 +392,20 @@ function FortuneFlow({
         ))}
       </div>
       <div className="mt-4 space-y-3">
-        {report ? (
-          report.periods.map((item) => (
-            <details
-              key={item.index}
-              className="rounded-xl border p-4"
-              open={item.index === selected}
-            >
-              <summary className="cursor-pointer text-sm font-semibold">
-                {item.title}
-              </summary>
-              <div className="mt-4">
-                <Paragraphs body={item.body} />
-              </div>
-            </details>
-          ))
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            전체 대운 해설을 함께 준비하고 있어요…
-          </p>
-        )}
+        {periods.map((item) => (
+          <details
+            key={item.index}
+            className="rounded-xl border p-4"
+            open={item.index === selected}
+          >
+            <summary className="cursor-pointer text-sm font-semibold">
+              {item.title}
+            </summary>
+            <div className="mt-4">
+              <Paragraphs body={item.body} />
+            </div>
+          </details>
+        ))}
       </div>
       {period && (
         <div className="mt-6 border-t pt-5">
@@ -444,20 +446,39 @@ export function LuckyDayDetailDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [report, setReport] = React.useState<ReportView | null>(null),
-    [error, setError] = React.useState("");
+  type SectionUpdate = Extract<ReportUpdate, { type: "section" }>;
+  type PeriodUpdate = Extract<ReportUpdate, { type: "period" }>;
+  const [sections, setSections] = React.useState<Record<string, SectionUpdate>>({});
+  const [periods, setPeriods] = React.useState<Record<number, PeriodUpdate>>({});
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState("");
   const [retry, setRetry] = React.useState(0);
   React.useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
+    setLoading(true);
     setError("");
-    serviceRequest<ReportView>("report", { input, candidateId: day.id }, controller.signal)
-      .then(setReport)
-      .catch((error) => {
-        if (!controller.signal.aborted) setError(error.message);
-      });
+    void loadReport(input, day.id, (update) => {
+      if (controller.signal.aborted) return;
+      if (update.type === "section")
+        setSections((current) => ({ ...current, [update.value.id]: update }));
+      else if (update.type === "period")
+        setPeriods((current) => ({ ...current, [update.value.index]: update }));
+      else setLoading(false);
+    }, controller.signal).catch((error) => {
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setError(error.message);
+      }
+    });
     return () => controller.abort();
   }, [open, input, day.id, retry]);
+  const readySections = SECTION_TOPICS.flatMap(([id]) => sections[id] ? [sections[id]] : []);
+  const readyPeriods = day.daewoon.flatMap(({ index }) => periods[index] ? [periods[index].value] : []);
+  const hasBasicCopy = readySections.some(({ source }) => source === "local") ||
+    Object.values(periods).some(({ source }) => source === "local");
+  const hasAiCopy = readySections.some(({ source }) => source === "ai") ||
+    Object.values(periods).some(({ source }) => source === "ai");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[94dvh] w-[calc(100vw-1rem)] max-w-4xl overflow-y-auto overflow-x-hidden p-3 pt-12 sm:p-8">
@@ -481,67 +502,40 @@ export function LuckyDayDetailDialog({
         <Section title="사주 해석">
           <p className="mb-5 flex items-center gap-2 text-xs text-muted-foreground">
             <Sparkles className="size-4" />
-            {report
-              ? report.source === "ai"
-                ? "AI 생성 맞춤 해설, 전통 사주를 바탕으로 한 참고 콘텐츠"
-                : "사주 구성에 따른 기본 해설, AI 맞춤 해설 연결을 이용할 수 없어 기본 해설을 제공합니다"
-              : "사주 해석과 전체 대운 해설을 한 번에 준비하고 있어요…"}
+            {hasAiCopy && hasBasicCopy ? "AI 맞춤 해설과 기본 해설"
+              : hasAiCopy ? "AI 생성 맞춤 해설"
+              : hasBasicCopy ? "사주 구성에 따른 기본 해설"
+              : "전통 사주를 바탕으로 한 참고 콘텐츠"}
           </p>
+          {loading && (
+            <p role="status" className="mb-4 text-sm text-muted-foreground">
+              준비된 해설부터 보여드려요. 사주 해석 {readySections.length}/{SECTION_TOPICS.length}장, 대운 {readyPeriods.length}/{day.daewoon.length}개
+            </p>
+          )}
           {error && (
             <div role="alert" className="mb-4 space-y-3">
               <p className="text-sm text-destructive">{error}</p>
-              <Button
-                variant="outline"
-                onClick={() => setRetry((value) => value + 1)}
-              >
+              <Button variant="outline" onClick={() => setRetry((value) => value + 1)}>
                 다시 불러오기
               </Button>
             </div>
           )}
-          {report && (
-            <div className="space-y-3">
-              {report.sections.map((section, index) => (
-                <details
-                  key={section.id}
-                  open={index === 0}
-                  className="rounded-xl border p-4 sm:p-5"
-                >
-                  <summary className="cursor-pointer font-semibold leading-7">
-                    {section.title}
-                  </summary>
-                  <div className="mt-5">
-                    <Paragraphs body={section.body} />
-                  </div>
-                </details>
-              ))}
-              {!report.unlocked && (
-                <>
-                  <p className="text-sm text-muted-foreground">
-                    나머지 주제의 해설은 추후 제공될 예정입니다.
-                  </p>
-                  {report.lockedSections.map((section) => (
-                    <article key={section.id} className="rounded-xl border p-4">
-                      <h4 className="flex items-center gap-2 text-sm font-semibold">
-                        <LockKeyhole className="size-4" />
-                        {section.title}
-                      </h4>
-                      <div
-                        aria-hidden="true"
-                        className="mt-4 select-none space-y-2 blur-sm"
-                      >
-                        <div className="h-3 w-full rounded bg-muted-foreground/20" />
-                        <div className="h-3 w-11/12 rounded bg-muted-foreground/20" />
-                        <div className="h-3 w-3/4 rounded bg-muted-foreground/20" />
-                      </div>
-                      <p className="sr-only">
-                        추후 제공될 해설입니다.
-                      </p>
-                    </article>
-                  ))}
-                </>
-              )}
-            </div>
-          )}
+          <div className="space-y-3">
+            {readySections.map(({ value: section }) => (
+              <details
+                key={section.id}
+                open={section.id === "core"}
+                className="rounded-xl border p-4 sm:p-5"
+              >
+                <summary className="cursor-pointer font-semibold leading-7">
+                  {section.title}
+                </summary>
+                <div className="mt-5">
+                  <Paragraphs body={section.body} />
+                </div>
+              </details>
+            ))}
+          </div>
         </Section>
         <Elements day={day} />
         <Stars day={day} />
@@ -568,7 +562,7 @@ export function LuckyDayDetailDialog({
             관점으로 읽어주세요.
           </p>
         </Section>
-        <FortuneFlow day={day} report={report} />
+        <FortuneFlow day={day} periods={readyPeriods} />
       </DialogContent>
     </Dialog>
   );

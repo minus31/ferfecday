@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createService, isAllowedOrigin, parseSearchInput } from "../lib/server/service";
 import { buildProductReport, validateProductReport, INTERNAL_COPY } from "../lib/saju/product-report";
-import { POLICY_VERSION, type GuestSearch, type ReportView } from "../lib/product";
+import { POLICY_VERSION, type GuestSearch, REPORT_STREAM_TYPE, type ReportBundle, type ReportUpdate } from "../lib/product";
 import {
   PRODUCT_INSTRUCTIONS,
   extractResponseJson,
@@ -26,10 +26,10 @@ const handler = createService({
     return new Uint8Array([1, 2, 3]);
   },
 });
-function request(body: Record<string, unknown>, origin = "https://www.balancemindlab.com") {
+function request(body: Record<string, unknown>, origin = "https://www.balancemindlab.com", accept = "application/json") {
   return handler(new Request("http://localhost/api/service", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Origin: origin },
+    headers: { "Content-Type": "application/json", Origin: origin, Accept: accept },
     body: JSON.stringify({ policyVersion: POLICY_VERSION, ...body }),
   }));
 }
@@ -58,14 +58,13 @@ assert.equal(search.result.results.length, 10);
 const day = search.result.results[0];
 assert.equal((await request({ action: "report", input, candidateId: "fake" })).status, 404);
 const reportRequest = { action: "report", input, candidateId: day.id };
-const report = (await (await request(reportRequest)).json()) as ReportView;
-assert.equal(report.sections.length, 1);
-assert.equal(report.lockedSections.length, 11);
+const report = (await (await request(reportRequest)).json()) as ReportBundle;
+assert.equal(report.sections.length, 12);
 assert.equal(report.periods.length, day.daewoon.length);
 assert.equal(reportCalls, 1);
 const full = buildProductReport(day);
 assert.ok(validateProductReport(full, day));
-assert.ok(!JSON.stringify(report).includes(full.sections[1].body));
+assert.deepEqual(report.sections, full.sections);
 const imageRequest = { action: "image", pillar: day.dayPillar };
 assert.equal((await request({ action: "image", pillar: "invalid" })).status, 400);
 const image = await (await request(imageRequest)).json();
@@ -73,14 +72,20 @@ assert.equal(image.status, "ready");
 assert.deepEqual(await (await request(imageRequest)).json(), image);
 assert.equal(imageCalls, 1);
 
+const streamed = await request(reportRequest, "https://www.balancemindlab.com", REPORT_STREAM_TYPE);
+assert.equal(streamed.status, 200);
+assert.match(streamed.headers.get("Content-Type") || "", /application\/x-ndjson/);
+const updates = (await streamed.text()).trim().split("\n").map((line) => JSON.parse(line) as ReportUpdate);
+assert.equal(updates.filter(({ type }) => type === "section").length, 12);
+assert.equal(updates.filter(({ type }) => type === "period").length, day.daewoon.length);
+assert.equal(updates.at(-1)?.type, "done");
 for (let index = 0; index < 100; index++) await db.rateLimit("guest:report:daily", 100, 86400);
 assert.equal((await (await request(reportRequest)).json()).source, "local");
-assert.equal(reportCalls, 1);
+assert.equal(reportCalls, 2);
 for (let index = 1; index < 30; index++) await request({ action: "search-create", input });
 assert.equal((await request({ action: "search-create", input })).status, 429);
-assert.match(PRODUCT_INSTRUCTIONS, /한 번의 응답/);
-assert.match(PRODUCT_INSTRUCTIONS, /첫 장과 대운/);
-assert.match(PRODUCT_INSTRUCTIONS, /19세 이후/);
+assert.match(PRODUCT_INSTRUCTIONS, /사주 해석 12장/);
+assert.match(PRODUCT_INSTRUCTIONS, /관찰할 수 있는 장면/);
 assert.equal(extractResponseJson({ output_text: "bad" }), null);
 assert.deepEqual(
   extractResponseJson({
@@ -99,33 +104,47 @@ const originalFetch = globalThis.fetch,
   originalKey = process.env.OPENAI_API_KEY,
   originalImageModel = process.env.OPENAI_IMAGE_MODEL;
 process.env.OPENAI_API_KEY = "test-only";
-const preview = { ...full, sections: full.sections.slice(0, 1) };
+function providerStream(text: string) {
+  const events = (text.match(/[\s\S]{1,9}/g) ?? []).map((delta) =>
+    "data: " + JSON.stringify({ type: "response.output_text.delta", delta }) + "\r\n\r\n"
+  ).join("");
+  const bytes = new TextEncoder().encode(events);
+  return new Response(new ReadableStream({
+    start(controller) {
+      for (let i = 0; i < bytes.length; i += 199)
+        controller.enqueue(bytes.slice(i, i + 199));
+      controller.close();
+    },
+  }));
+}
 let calls = 0;
 try {
   globalThis.fetch = async (_url, init) => {
     calls++;
     const payload = JSON.parse(String(init?.body));
     assert.equal(payload.store, false);
+    assert.equal(payload.stream, true);
     assert.equal(payload.text.format.type, "json_schema");
-    assert.equal(payload.text.format.schema.properties.sections.maxItems, 1);
+    assert.equal(payload.text.format.schema.properties.sections.maxItems, 12);
     assert.equal(
       payload.text.format.schema.properties.periods.minItems,
       day.daewoon.length,
     );
-    return Response.json({ output_text: JSON.stringify(preview) });
+    return providerStream(JSON.stringify({ sections: full.sections, periods: full.periods }));
   };
-  assert.equal((await generateReport(day)).source, "ai");
+  const emitted: ReportUpdate[] = [];
+  assert.equal((await generateReport(day, (update) => emitted.push(update))).source, "ai");
+  assert.equal(emitted.length, 12 + day.daewoon.length);
+  assert.equal(emitted[0].type, "section");
   assert.equal(calls, 1);
-  globalThis.fetch = async () =>
-    Response.json({
-      output_text: JSON.stringify({
-        ...preview,
-        sections: preview.sections.map((s, i) =>
-          i ? s : { ...s, body: s.body + " SI 0.3" },
-        ),
-      }),
-    });
-  assert.equal((await generateReport(day)).source, "local");
+  globalThis.fetch = async () => providerStream(
+    '{"sections":[' + JSON.stringify(full.sections[0]) + ',' +
+    JSON.stringify({ ...full.sections[1], body: full.sections[1].body + " SI 0.3" }) + ',{',
+  );
+  const partial = await generateReport(day);
+  assert.equal(partial.source, "mixed");
+  assert.deepEqual(partial.sections, full.sections);
+  assert.deepEqual(partial.periods, full.periods);
   process.env.OPENAI_IMAGE_MODEL = "gpt-image-1";
   globalThis.fetch = async (_url, init) => {
     const payload = JSON.parse(String(init?.body));

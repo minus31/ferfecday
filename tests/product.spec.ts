@@ -27,7 +27,10 @@ test("비회원 7일 검색, 새로고침, 무료 해설과 뒤로가기", async
   await page.getByRole("button", { name: "상세 보고서 보기" }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator("article")).toHaveCount(11);
+  await expect(dialog.getByText("타고난 기질과 삶의 바탕", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("status")).toContainText("사주 해석 1/12장");
+  await expect(dialog.getByText("생애의 변화와 기회를 쓰는 법", { exact: true })).toBeVisible();
+  await expect(dialog.locator(".blur-sm")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: /3,900원|결제/ })).toHaveCount(0);
   const body = await dialog.innerText();
   expect(body).not.toMatch(
@@ -68,7 +71,7 @@ test("비회원 7일 검색, 새로고침, 무료 해설과 뒤로가기", async
   await expect(
     dialog.getByRole("heading", { name: "대운과 세운" }),
   ).toBeVisible();
-  expect(await dialog.locator("details").count()).toBe(11);
+  await expect(dialog.locator("details")).toHaveCount(22);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   );
@@ -79,6 +82,16 @@ test("비회원 7일 검색, 새로고침, 무료 해설과 뒤로가기", async
   });
   await page.goBack();
   await expect(dialog).not.toBeVisible();
+  for (const [position, labels] of [
+    [2, ["금", "수", "토", "화", "목"]],
+    [5, ["토", "금", "수", "화", "목"]],
+  ] as const) {
+    await page.getByRole("button", { name: "상세 보고서 보기" }).nth(position).click();
+    const graph = dialog.getByRole("img", { name: /다섯 오행의 상대적인 강약/ });
+    await expect(graph.locator("text")).toHaveText([...labels]);
+    await page.goBack();
+    await expect(dialog).not.toBeVisible();
+  }
   expect(errors).toEqual([]);
 });
 

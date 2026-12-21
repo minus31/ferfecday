@@ -43,8 +43,8 @@ for (const dayPillar of DAY_PILLARS) {
     assert.doesNotMatch(section.body, INTERNAL_COPY);
     min = Math.min(min, section.body.length);
     max = Math.max(max, section.body.length);
-    if (["learning", "career"].includes(section.id))
-      assert.ok(section.body.length >= 900);
+    assert.match(section.body, /\n\n/);
+    assert.doesNotMatch(section.body, /원국|월지|일간|지장간|십성/);
   }
   for (const period of report.periods) {
     if (getDaewoonPeriod(day, period.index)!.ageRange[0] >= 19)
@@ -173,5 +173,5 @@ for (const bad of [
 ])
   assert.equal(validateProductReport(bad, sample), false);
 console.log(
-  `PASS: 60일주 × 12장, 전체 대운 연령 표현, 내부 수치 금지, 학업/직업 900자 이상, 원진/귀문/공망. 본문 ${min}~${max}자`,
+  `PASS: 60일주 × 12장, 전체 대운 연령 표현, 내부 수치 금지, 일상 예시와 쉬운 표현, 원진/귀문/공망. 본문 ${min}~${max}자`,
 );

@@ -72,7 +72,7 @@ export default function ResultsPage() {
                 폭을 넓혔어요.
               </p>
               <p className="text-xs text-primary">
-                사주 해석 첫 장과 사주표, 대운 해설을 무료로 볼 수 있습니다.
+                전체 사주 해석과 사주표, 대운 해설을 무료로 볼 수 있습니다.
               </p>
             </>
           )}

@@ -4,7 +4,7 @@ import type { FriendlyReportSection } from "./saju/integrated-report";
 export const SUPPORT_EMAIL = "rouf____@naver.com";
 export const MAX_RANGE_DAYS = 7;
 export const POLICY_VERSION = "2026-12-20";
-export const REPORT_VERSION = "product-v5";
+export const REPORT_VERSION = "product-v6";
 export const SECTION_TOPICS = [
   ["core", "sparkles", "타고난 기질과 삶의 바탕"],
   ["inner-pace", "heart", "마음의 속도와 자신감"],
@@ -38,34 +38,17 @@ export interface PeriodReport {
 export interface ReportBundle {
   sections: FriendlyReportSection[];
   periods: PeriodReport[];
-  source: "ai" | "local";
+  source: "ai" | "local" | "mixed";
   version: string;
 }
-export interface ReportView extends ReportBundle {
-  unlocked: boolean;
-  lockedSections: Array<{ id: string; title: string; icon: string }>;
-}
+export const REPORT_STREAM_TYPE = "application/x-ndjson";
+export type ReportUpdate =
+  | { type: "section"; value: FriendlyReportSection; source: "ai" | "local" }
+  | { type: "period"; value: PeriodReport; source: "ai" | "local" }
+  | { type: "done" };
+
 export interface ImageResult {
   url: string | null;
   status: "ready" | "pending" | "unavailable";
   reason?: "configuration" | "generation" | "storage-or-network";
-}
-
-/** 유료 본문은 숨기는 CSS와 무관하게 응답에서 제거한다. 대운은 요청대로 무료 공개한다. */
-export function projectReport(
-  bundle: ReportBundle,
-  unlocked: boolean,
-): ReportView {
-  return {
-    ...bundle,
-    sections: unlocked ? bundle.sections : bundle.sections.slice(0, 1),
-    unlocked,
-    lockedSections: unlocked
-      ? []
-      : SECTION_TOPICS.slice(1).map(([id, icon, title]) => ({
-          id,
-          icon,
-          title,
-        })),
-  };
 }
