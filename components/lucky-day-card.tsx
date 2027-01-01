@@ -3,8 +3,10 @@ import { format } from "date-fns";
 import { ko } from "date-fns/locale";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LuckyDayScore } from "@/components/lucky-day-score";
 import { DayPillarPortrait } from "@/components/day-pillar-portrait";
 import type { LuckyDay } from "@/lib/lucky-day-types";
+import { getDayPillarProfile } from "@/lib/saju/day-pillar-profiles";
 import { buildProductSummary } from "@/lib/saju/product-report";
 export function LuckyDayCard({
   day,
@@ -15,6 +17,7 @@ export function LuckyDayCard({
   featured?: boolean;
   onClick?: () => void;
 }) {
+  const profile = getDayPillarProfile(day.dayPillar);
   const correction = day.timeCorrection.correctionMinutes;
   return (
     <article
@@ -23,12 +26,12 @@ export function LuckyDayCard({
       <div className="flex flex-col gap-5 sm:flex-row">
         <DayPillarPortrait
           pillar={day.dayPillar}
+          gender={day.gender}
           label={day.dayPillarHangul}
         />
         <div className="min-w-0 flex-1 space-y-3">
           <p className="text-sm font-semibold text-primary">
-            Rank {day.rank}
-            {featured ? ", 가장 먼저 살펴볼 후보" : ""}
+            선택한 기간 내 {day.rank}위
           </p>
           <h3 className="text-xl font-semibold">
             {format(new Date(`${day.date}T00:00:00`), "yyyy.MM.dd (EEE)", {
@@ -44,18 +47,28 @@ export function LuckyDayCard({
             {correction}분 보정. 위 시간대는 보정치를 반영한 실제 한국
             표준시입니다.
           </p>
-          <p className="rounded-xl bg-primary/5 px-4 py-3 text-sm">
-            대운 평균 기본 점수{" "}
-            <strong className="ml-2 text-lg text-primary">
-              {day.scoring.breakdown.daewoonAverageBaseScore.toFixed(1)}점
-            </strong>
-          </p>
+          {featured && (
+            <p className="text-sm leading-6">
+              8개 대운의 오행 균형과 십성, 신살 등의 가감 항목을 합산해
+              선택한 기간에서 가장 앞선 후보예요.
+            </p>
+          )}
+          <LuckyDayScore day={day} />
         </div>
       </div>
       <div className="space-y-3 border-t pt-4">
-        <h4 className="text-sm font-semibold">
-          우리 아이는 어떤 모습으로 자랄까요?
-        </h4>
+        {profile && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-xl bg-rose-50 px-3 py-2.5 text-rose-900 dark:bg-rose-950 dark:text-rose-100">
+              <h4 className="text-xs font-semibold">강점</h4>
+              <p className="mt-1 text-sm leading-6">{profile.strengths.join(", ")}</p>
+            </div>
+            <div className="rounded-xl bg-sky-50 px-3 py-2.5 text-sky-900 dark:bg-sky-950 dark:text-sky-100">
+              <h4 className="text-xs font-semibold">보완점</h4>
+              <p className="mt-1 text-sm leading-6">{profile.cautions.join(", ")}</p>
+            </div>
+          </div>
+        )}
         <p className="whitespace-pre-line text-sm leading-7 text-foreground/80">
           {buildProductSummary(day)}
         </p>

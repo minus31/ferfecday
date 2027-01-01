@@ -1,6 +1,7 @@
 import type { LuckyDay } from "../lucky-day-types";
 import { REPORT_VERSION, SECTION_TOPICS, type PeriodReport, type ReportBundle } from "../product";
 import { getDayPillarProfile } from "./day-pillar-profiles";
+import { getCareerGuidance } from "./career-guidance";
 import { buildDaewoonInterpretations } from "./daewoon-knowledge";
 import { getDaewoonPeriod } from "./daewoon-ai";
 import {
@@ -139,6 +140,7 @@ export function buildProductReport(day: LuckyDay): ReportBundle {
   const facts = buildNatalEvidence(day);
   const relationship = ROLE[SIPSIN_ROLE[day.pillars[1].branchSipsin] || "bigeop"];
   const planning = ROLE.jaeseong;
+  const career = getCareerGuidance(day)[0];
   const sections: Record<string, string[]> = {
     core: [
       `이 아이에게서 눈여겨볼 모습은 ${first.meaning}입니다. 익숙한 곳에서는 ${profile.strengths[0]} 같은 장점이 먼저 보일 수 있고, 다른 사람과 함께할 때는 ${second.meaning}에도 주목해 볼 만합니다.`,
@@ -173,7 +175,7 @@ export function buildProductReport(day: LuckyDay): ReportBundle {
       "예를 들어 바깥 활동 뒤 혼자 책을 읽는 날과 가족과 이야기하는 날에 어떤 쪽이 더 편안한지 물어보세요. 건강이나 발달에 관한 걱정은 의료 전문가와 상의해 주세요.",
     ],
     career: [
-      `${first.career}. ${second.meaning}을 함께 활용하는 일에도 관심이 이어질 수 있습니다.`,
+      `${career ? `${career.fields} 같은 분야를 탐색해 볼 수 있습니다. ${career.environment}에서 아이가 어떤 활동을 다시 하고 싶어 하는지 살펴보세요` : first.career}. ${second.meaning}을 함께 활용하는 일에도 관심이 이어질 수 있습니다.`,
       "예를 들어 동네 지도를 만드는 작은 프로젝트에서 조사하기, 보기 좋게 꾸미기, 사람에게 설명하기를 번갈아 맡겨 보세요. 피드백을 받은 뒤에도 즐겁게 다시 해 보는 일이 적성을 찾는 단서가 될 수 있습니다.",
     ],
     money: [

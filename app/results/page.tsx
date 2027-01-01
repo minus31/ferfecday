@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
+import { BirthdayGift } from "@/components/birthday-gift";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { LuckyDayCard } from "@/components/lucky-day-card";
@@ -56,8 +57,14 @@ export default function ResultsPage() {
               <Link href="/">← 다시 선택하기</Link>
             </Button>
           </div>
-          <p className="eyebrow">우리 아이의 시작을 그려보는 시간</p>
-          <h1 className="text-3xl font-semibold">가장 좋은 날을 골랐어요</h1>
+          <div className="flex flex-wrap items-center justify-between gap-x-5">
+            <h1 className="text-3xl font-semibold">출산 후보일을 찾았어요</h1>
+            {search && (
+              <div className="size-16 shrink-0 [container-type:inline-size]">
+                <BirthdayGift open />
+              </div>
+            )}
+          </div>
           {search && (
             <>
               <p className="text-sm leading-7">
@@ -66,10 +73,9 @@ export default function ResultsPage() {
                 {search.result.location.label}
               </p>
               <p className="text-sm leading-7 text-muted-foreground">
-                {search.result.candidates}개 후보 중 상위{" "}
-                {search.result.results.length}개를 소개합니다. 같은 일주가 다섯
-                번 이어지면 다른 일주의 가장 좋은 후보를 먼저 보여드려 비교의
-                폭을 넓혔어요.
+                선택한 기간의 {search.result.candidates}개 시간대를 사주 점수로 비교했어요.
+                종합 점수가 같으면 0~100점 범위를 적용하기 전 점수, 날짜와 시간 순으로 비교합니다.
+                같은 일주가 다섯 번 이어지면 다른 일주를 먼저 보여드려요.
               </p>
               <p className="text-xs text-primary">
                 전체 사주 해석과 사주표, 대운 해설을 무료로 볼 수 있습니다.
@@ -92,7 +98,7 @@ export default function ResultsPage() {
         ) : (
           <section className="space-y-4">
             <h2 className="text-sm font-semibold">
-              Best {search.result.results.length}
+              추천 후보 {search.result.results.length}개
             </h2>
             {search.result.results.map((day) => (
               <LuckyDayCard
