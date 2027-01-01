@@ -29,9 +29,10 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-xl font-semibold">2. 개인정보 처리 위탁</h2>
           <p>
-            Vercel은 웹사이트와 API를 운영합니다. Supabase는 호출량 집계와 일주별 공용
+            Vercel은 웹사이트와 API를 운영합니다. Supabase는 호출량 집계와 일주, 성별에 따른 공용
             삽화를 저장합니다. OpenAI는 계산된 사주 구성과 생애 시기 정보를 받아
-            해설을 만들고 일주의 상징과 기질을 바탕으로 공용 삽화를 생성합니다.
+            해설을 만듭니다. 공용 삽화에 필요한 경우 일주를 나타내는 상징과 기질,
+            선택한 성별을 사용해 이미지를 생성합니다.
             실제 아이의 사진은 수집하지 않습니다. 배포 설정에 따라 AI 요청은
             Vercel AI Gateway를 경유할 수 있습니다.
           </p>
@@ -124,10 +125,10 @@ export default function PrivacyPage() {
                     미국 등 OpenAI의 API 데이터 처리 지역
                   </td>
                   <td className="border p-3">
-                    계산된 사주와 시기 정보. 해설 생성 목적
+                    해설 생성에는 계산된 사주와 시기 정보, 공용 삽화 생성에는 일주를 나타내는 상징과 기질, 선택한 성별을 사용합니다.
                   </td>
                   <td className="border p-3">
-                    해설 요청 시 암호화 API 통신. 응답 저장 옵션은 비활성화하며,
+                    해설 및 삽화 요청 시 암호화 API 통신. 해설 응답 저장 옵션은 비활성화하며,
                     악용 방지 로그는 기본 정책상 최대 30일 보관될 수 있음
                   </td>
                 </tr>

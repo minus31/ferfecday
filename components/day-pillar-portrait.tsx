@@ -2,38 +2,48 @@
 import * as React from "react";
 import { Sparkles } from "lucide-react";
 import { serviceRequest } from "@/lib/service-browser";
+import type { BirthGender } from "@/lib/birth-options";
 import type { ImageResult } from "@/lib/product";
 const requests = new Map<string, Promise<ImageResult>>();
-async function getPortrait(pillar: string) {
-  if (!requests.has(pillar)) {
+function getPortrait(pillar: string, gender: BirthGender) {
+  const key = portraitKey(pillar, gender);
+  if (!requests.has(key)) {
     const promise = (async () => {
       for (let attempt = 0; attempt < 60; attempt++) {
         const image = await serviceRequest<ImageResult>("image", {
           pillar,
+          gender,
         });
         if (image.status !== "pending") return image;
         await new Promise((resolve) => setTimeout(resolve, 4000));
       }
       return { status: "unavailable", url: null } as ImageResult;
     })();
-    requests.set(pillar, promise);
+    requests.set(key, promise);
     promise
       .then((result) => {
-        if (result.status !== "ready") requests.delete(pillar);
+        if (result.status !== "ready") requests.delete(key);
       })
-      .catch(() => requests.delete(pillar));
+      .catch(() => requests.delete(key));
   }
-  return requests.get(pillar)!;
+  return requests.get(key)!;
+}
+function portraitKey(pillar: string, gender: BirthGender) {
+  return `${pillar}:${gender}`;
 }
 export function DayPillarPortrait({
   pillar,
+  gender,
   label,
 }: {
   pillar: string;
+  gender: BirthGender;
   label: string;
 }) {
   const element = React.useRef<HTMLDivElement>(null);
-  const [result, setResult] = React.useState<ImageResult | null>(null);
+  const key = portraitKey(pillar, gender);
+  const [portrait, setPortrait] = React.useState<{ key: string; result: ImageResult } | null>(null);
+  const result = portrait?.key === key ? portrait.result : null;
   const [retry, setRetry] = React.useState(0);
   React.useEffect(() => {
     let active = true;
@@ -41,12 +51,12 @@ export function DayPillarPortrait({
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
-        getPortrait(pillar)
+        getPortrait(pillar, gender)
           .then((image) => {
-            if (active) setResult(image);
+            if (active) setPortrait({ key, result: image });
           })
           .catch(() => {
-            if (active) setResult({ status: "unavailable", url: null });
+            if (active) setPortrait({ key, result: { status: "unavailable", url: null } });
           });
       },
       { rootMargin: "100px" },
@@ -56,7 +66,7 @@ export function DayPillarPortrait({
       active = false;
       observer.disconnect();
     };
-  }, [pillar, retry]);
+  }, [pillar, gender, key, retry]);
   return (
     <div ref={element} className="w-full shrink-0 sm:w-44">
       <div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-amber-50 to-primary/10">
@@ -68,7 +78,7 @@ export function DayPillarPortrait({
             height={1024}
             className="size-full object-cover"
             loading="lazy"
-            onError={() => setResult({ status: "unavailable", url: null, reason: "storage-or-network" })}
+            onError={() => setPortrait({ key, result: { status: "unavailable", url: null, reason: "storage-or-network" } })}
           />
         ) : (
           <div className="space-y-3 p-4 text-center text-xs leading-6 text-muted-foreground">
@@ -86,8 +96,8 @@ export function DayPillarPortrait({
               <button
                 className="text-primary underline"
                 onClick={() => {
-                  requests.delete(pillar);
-                  setResult(null);
+                  requests.delete(key);
+                  setPortrait(null);
                   setRetry((value) => value + 1);
                 }}
               >

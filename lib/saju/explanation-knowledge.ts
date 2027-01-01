@@ -1,5 +1,6 @@
 import knowledgeJson from "@/lib/saju/data/explanation-rules.json";
 import type { LuckyDay } from "@/lib/lucky-day-types";
+import { sajuLabel } from "./stars";
 
 export type ExplanationTheme = keyof typeof knowledgeJson.themes;
 
@@ -199,6 +200,7 @@ export function matchExplanationKnowledge(day: LuckyDay): MatchedExplanationKnow
     (rule) => rule.status === "ACTIVE" && rule.category === "JOB_UNSEONG",
   );
   const genderName = day.gender === "F" ? "Female" : "Male";
+  const dayStage = sajuLabel(dayPillar.unseong);
   for (const ruleItem of unseongRules) {
     if (ruleItem.id.includes("JOB_BIZ_01")) {
       if (["편인", "정인"].includes(SIPSIN_KO[dayPillar.branchSipsin])) addMatch(theme2, theme2Name, ruleItem);
@@ -209,7 +211,7 @@ export function matchExplanationKnowledge(day: LuckyDay): MatchedExplanationKnow
       continue;
     }
     const stageMatch = ruleItem.trigger.match(/Ilji_12Unseong\s*==\s*'([^']+)'/);
-    if (!stageMatch || !stageMatch[1].split("/").includes(dayPillar.unseong)) continue;
+    if (!stageMatch || !stageMatch[1].split("/").includes(dayStage)) continue;
     if (ruleItem.trigger.includes("Gender") && !ruleItem.trigger.includes(genderName)) continue;
     addMatch(theme2, theme2Name, ruleItem);
   }

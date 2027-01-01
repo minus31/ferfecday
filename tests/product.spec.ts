@@ -5,6 +5,8 @@ test("비회원 7일 검색, 새로고침, 무료 해설과 뒤로가기", async
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await expect(page.getByRole("link", { name: "이전 결과 조회" })).toHaveCount(0);
+  await page.getByRole("link", { name: "출산 후보일 찾아보기" }).click();
+  await expect(page).toHaveURL(/#birth-search$/);
   await page.getByRole("button", { name: "출산 예정 기간을 선택하세요" }).click();
   await page.getByLabel("연도 선택").selectOption("2024");
   await page.getByLabel("월 선택").selectOption("0");
@@ -20,10 +22,16 @@ test("비회원 7일 검색, 새로고침, 무료 해설과 뒤로가기", async
   await submit.click();
   await expect(page).toHaveURL(/\/results$/);
   await expect(page.getByText(/2024-01-02 ~ 2024-01-08/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Best 10" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "추천 후보 10개" })).toBeVisible();
   await expect(page.getByRole("button", { name: "상세 보고서 보기" })).toHaveCount(10);
+  const firstCard = page.getByRole("article").first();
+  await expect(firstCard.getByText("선택한 기간 내 1위")).toBeVisible();
+  await expect(firstCard.getByRole("heading", { level: 4 })).toHaveText(["강점", "보완점"]);
+  await firstCard.getByText("점수 산정 보기").click();
+  await expect(firstCard.getByText("종합 점수", { exact: true })).toBeVisible();
+  await expect(firstCard.getByText("대운 평균 기본 점수")).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Best 10" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "추천 후보 10개" })).toBeVisible();
   await page.getByRole("button", { name: "상세 보고서 보기" }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -36,9 +44,13 @@ test("비회원 7일 검색, 새로고침, 무료 해설과 뒤로가기", async
   expect(body).not.toMatch(
     /SI\s|\d+(?:\.\d+)?%|생조\s*\d|극설\s*\d|가점 항목|감점 항목/,
   );
-  await expect(
-    dialog.getByRole("heading", { name: "신살과 길성" }),
-  ).toBeVisible();
+  const reportHeadings = await dialog.getByRole("heading", { level: 3 }).allTextContents();
+  const starsIndex = reportHeadings.indexOf("신살과 길성");
+  expect(starsIndex).toBeGreaterThanOrEqual(0);
+  expect(reportHeadings.slice(starsIndex, starsIndex + 3)).toEqual([
+    "신살과 길성", "기질로 보는 적성과 직업", "오행의 어우러짐",
+  ]);
+  await expect(dialog.getByText("과학 연구, 실험, 기술 분석", { exact: true })).toBeVisible();
   await expect(dialog.locator('[data-testid="element-grid-ring"]')).toHaveCount(
     4,
   );
@@ -71,7 +83,7 @@ test("비회원 7일 검색, 새로고침, 무료 해설과 뒤로가기", async
   await expect(
     dialog.getByRole("heading", { name: "대운과 세운" }),
   ).toBeVisible();
-  await expect(dialog.locator("details")).toHaveCount(22);
+  await expect(dialog.locator("details")).toHaveCount(23);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   );

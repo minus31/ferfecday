@@ -14,15 +14,15 @@ import { memoryDatabase } from "./product-test-fixtures";
 
 const db = memoryDatabase();
 let reportCalls = 0;
-let imageCalls = 0;
+const imageGenders: Array<string | undefined> = [];
 const handler = createService({
   database: () => db,
   report: async (day) => {
     reportCalls++;
     return { ...buildProductReport(day), source: "ai" };
   },
-  image: async () => {
-    imageCalls++;
+  image: async (_pillar, gender) => {
+    imageGenders.push(gender);
     return new Uint8Array([1, 2, 3]);
   },
 });
@@ -67,10 +67,17 @@ assert.ok(validateProductReport(full, day));
 assert.deepEqual(report.sections, full.sections);
 const imageRequest = { action: "image", pillar: day.dayPillar };
 assert.equal((await request({ action: "image", pillar: "invalid" })).status, 400);
-const image = await (await request(imageRequest)).json();
-assert.equal(image.status, "ready");
-assert.deepEqual(await (await request(imageRequest)).json(), image);
-assert.equal(imageCalls, 1);
+assert.equal((await request({ ...imageRequest, gender: "invalid" })).status, 400);
+const cachedUrls = new Set<string>();
+for (const gender of [undefined, "F", "M"]) {
+  const variant = { ...imageRequest, gender };
+  const image = await (await request(variant)).json();
+  assert.equal(image.status, "ready");
+  assert.deepEqual(await (await request(variant)).json(), image);
+  cachedUrls.add(image.url);
+}
+assert.deepEqual(imageGenders, [undefined, "F", "M"]);
+assert.equal(cachedUrls.size, 3);
 
 const streamed = await request(reportRequest, "https://www.balancemindlab.com", REPORT_STREAM_TYPE);
 assert.equal(streamed.status, 200);
@@ -98,7 +105,9 @@ assert.equal(
   resolveAIProvider({ OPENAI_API_KEY: "test" })?.url,
   "https://api.openai.com/v1/responses",
 );
-assert.match(buildImagePrompt(day.dayPillar), /Square/);
+assert.match(buildImagePrompt(day.dayPillar), /gender-neutral/);
+assert.match(buildImagePrompt(day.dayPillar, "F"), /Korean toddler girl/);
+assert.match(buildImagePrompt(day.dayPillar, "M"), /Korean toddler boy/);
 // 실제 비용 없이 OpenAI 요청 형식, 단일 호출, 검증 실패 대체를 확인한다.
 const originalFetch = globalThis.fetch,
   originalKey = process.env.OPENAI_API_KEY,
@@ -151,12 +160,13 @@ try {
     assert.equal(payload.model, "gpt-image-2.6-flare");
     assert.equal(payload.size, "1024x1024");
     assert.equal(payload.n, 1);
+    assert.match(payload.prompt, /Korean toddler girl/);
     return Response.json({
       data: [{ b64_json: Buffer.from("png-test").toString("base64") }],
     });
   };
   assert.equal(
-    Buffer.from((await generateImage(day.dayPillar))!).toString(),
+    Buffer.from((await generateImage(day.dayPillar, "F"))!).toString(),
     "png-test",
   );
 } finally {

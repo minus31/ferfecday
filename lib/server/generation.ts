@@ -1,6 +1,8 @@
+import type { BirthGender } from "../birth-options";
 import type { LuckyDay } from "../lucky-day-types";
 import { SECTION_TOPICS, type ReportBundle, type ReportUpdate } from "../product";
 import { streamLines } from "../stream-lines";
+import { getCareerGuidance } from "../saju/career-guidance";
 import { getDayPillarProfile } from "../saju/day-pillar-profiles";
 import {
   buildProductReport,
@@ -18,7 +20,7 @@ import {
 export const PRODUCT_INSTRUCTIONS = `사주를 모르는 부모가 아이를 이해하는 데 쓸 수 있는 쉬운 한국어 보고서를 쓰세요.
 제공된 사주 자료에서 확인되는 특징을 바탕으로 사주 해석 12장과 각 대운의 해설을 작성합니다. 분석은 내부에서만 하세요. 본문에는 한자, 전문 용어, 십성 이름, 계산 점수나 비율을 쓰지 마세요.
 각 장은 이 아이에게 나타날 수 있는 행동이나 반응으로 시작하세요. 집, 학교, 놀이, 친구 관계에서 부모가 관찰할 수 있는 장면을 적어도 하나 들고, 도움이 될 행동이 있으면 구체적으로 말하세요. 어린 아이와 성인 자녀의 사례는 나이에 맞게 구분하세요. 대운에는 제공한 순서와 index를 그대로 쓰고, 각 시기에 해 볼 만한 경험이나 선택의 예를 들어 주세요.
-제목은 쉬운 말로 쓰고, 본문은 180~350자 안에서 두세 문단으로 나누세요. 문단 사이에는 빈 줄을 넣으세요. 장마다 서로 다른 특징과 사례를 다루세요.
+제목은 쉬운 말로 쓰고, 본문은 180~350자 안에서 두세 문단으로 나누세요. 문단 사이에는 빈 줄을 넣으세요. 장마다 서로 다른 특징과 사례를 다루세요. 적성 장에서는 careerGuidance가 제공되면 그 직업군과 일하는 환경을 탐색의 예시로 활용하세요.
 사주는 참고용 해석입니다. 타고난 성격, 성적, 결혼, 재산, 질병이나 사고를 확정하지 마세요. 생활 리듬 장에서는 건강이나 발달에 관한 걱정을 의료 전문가와 상의할 수 있다고 안내하세요. 아이와 보호자를 평가하거나 불안을 자극하는 표현은 피하세요.`;
 
 export function resolveAIProvider(env: Record<string, string | undefined>) {
@@ -159,6 +161,7 @@ export async function generateReport(
     specialSals: day.specialSals,
     detectedStars: collectStars(day),
     knowledge,
+    careerGuidance: getCareerGuidance(day).map(({ fields, environment }) => ({ fields, environment })),
     periods: day.daewoon,
     annualFortunes: day.annualFortunes,
     analysis: buildDaewoonInterpretations(day),
@@ -218,10 +221,15 @@ export async function generateReport(
       : generatedCount === fallback.sections.length + fallback.periods.length ? "ai" : "mixed",
   };
 }
-export function buildImagePrompt(dayPillar: string) {
+export function buildImagePrompt(dayPillar: string, gender?: BirthGender) {
   const p = getDayPillarProfile(dayPillar);
   if (!p) throw new Error("지원하지 않는 일주입니다.");
-  return `Square original Disney-style 3D animated family film illustration, charming fully clothed Korean toddler, gender-neutral styling, warm expressive face, soft cinematic light, crafted storybook environment. No existing Disney characters or logos. An imaginative symbolic portrait, not a prediction of a real child's appearance. Day-pillar motif: ${p.image}. Personality: ${p.strengths.join(", ")}. Translate motif into background, colors and an age-appropriate prop, not animal body parts. Hopeful, uncluttered composition, no text or watermark.`;
+  const subject = gender === "F"
+    ? "one fully clothed Korean toddler girl"
+    : gender === "M"
+      ? "one fully clothed Korean toddler boy"
+      : "one fully clothed Korean toddler with gender-neutral styling";
+  return `Square original 3D storybook illustration of ${subject}, with a warm expressive face and soft cinematic light. An imaginative symbolic portrait, not a prediction of a real child's appearance. Day-pillar motif: ${p.image}. Personality: ${p.strengths.join(", ")}. Translate motif into background, colors and an age-appropriate prop, not animal body parts. Hopeful, uncluttered composition, no text or watermark.`;
 }
 export class ImageGenerationError extends Error {
   constructor(
@@ -233,6 +241,7 @@ export class ImageGenerationError extends Error {
 }
 export async function generateImage(
   dayPillar: string,
+  gender?: BirthGender,
 ): Promise<Uint8Array | null> {
   if (!process.env.OPENAI_API_KEY)
     throw new ImageGenerationError("missing-key");
@@ -250,7 +259,7 @@ export async function generateImage(
     },
     body: JSON.stringify({
       model,
-      prompt: buildImagePrompt(dayPillar),
+      prompt: buildImagePrompt(dayPillar, gender),
       n: 1,
       size: "1024x1024",
       quality: "medium",

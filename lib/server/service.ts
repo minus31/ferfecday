@@ -178,7 +178,11 @@ export function createService(deps: ServiceDependencies) {
 
       const index = DAY_PILLARS.indexOf(body.pillar as (typeof DAY_PILLARS)[number]);
       if (index < 0) throw new HttpError(400, "일주를 확인할 수 없습니다.");
-      const key = `portrait-v1-${index}`;
+      const gender = body.gender;
+      if (gender !== undefined && gender !== "F" && gender !== "M")
+        throw new HttpError(400, "성별을 다시 확인해 주세요.");
+      // Older app builds request the shared, gender-neutral portrait.
+      const key = gender ? `portrait-v2-${index}-${gender}` : `portrait-v1-${index}`;
       const cached = await db.getImage(key);
       if (cached) return json({ status: "ready", url: cached });
       const token = await db.acquire(key, 240);
@@ -193,7 +197,7 @@ export function createService(deps: ServiceDependencies) {
             "이미지 요청이 많습니다. 잠시 후 다시 시도해 주세요.",
           );
         try {
-          const bytes = await deps.image(DAY_PILLARS[index]);
+          const bytes = await deps.image(DAY_PILLARS[index], gender);
           if (!bytes) return json({ status: "unavailable", url: null, reason: "generation" });
           return json({ status: "ready", url: await db.saveImage(key, bytes) });
         } catch (error) {

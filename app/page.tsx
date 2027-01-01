@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
-import { Compass, HeartHandshake, Sparkles, Star } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 
+import { BirthdayGift } from "@/components/birthday-gift";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/date-range-picker";
 import { LocationCombobox } from "@/components/location-combobox";
@@ -21,12 +22,6 @@ import {
 
 import type { GuestSearch } from "@/lib/product";
 import { GUEST_SEARCH_KEY, serviceRequest } from "@/lib/service-browser";
-
-const highlights = [
-  { label: "상위 10개 후보", icon: Star },
-  { label: "사주 기반 해설", icon: Compass },
-  { label: "출산 지역 보정", icon: HeartHandshake },
-];
 
 export default function HomePage() {
   const router = useRouter();
@@ -68,46 +63,33 @@ export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="page-shell flex-1 items-center justify-center py-8 sm:py-10 lg:py-16">
-        <section className="grid w-full gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-          <div className="surface-card overflow-hidden p-6 sm:p-8 lg:p-10">
-            <div className="eyebrow">
-              <Sparkles className="size-3.5" />
-              생일선물, BirthdayGift
-            </div>
-            <div className="mt-6 space-y-4">
-              <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
-                우리 아이의
-                <br />
-                <span className="text-primary">가장 좋은 날</span>을 찾아드려요
+      <main className="page-shell flex-1 justify-center py-5 sm:py-10 lg:py-16">
+        <div className="grid w-full items-start gap-5 lg:grid-cols-2">
+          <section className="birthday-hero surface-card flex min-w-0 flex-col justify-center overflow-hidden px-5 py-7 sm:px-8 sm:py-10 lg:self-stretch lg:p-10">
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="relative z-10 min-w-0 flex-1 text-[clamp(1.5rem,5.7vw,2.25rem)] leading-[1.24] font-bold tracking-tight break-keep">
+                우리 아이의<br />
+                <span className="text-[#743b69]">첫 생일</span>을 그려봐요
               </h1>
-              <p className="max-w-xl text-lg leading-8 text-muted-foreground">
-                출산 예정 기간을 입력하면, 사주 데이터와 지역 보정을 바탕으로
-                가장 안정적인 길일 후보를 깔끔하게 정리해 드립니다.
-              </p>
+              <div className="w-[min(29%,8rem)] shrink-0 [container-type:inline-size] lg:w-[min(29%,10rem)]">
+                <BirthdayGift />
+              </div>
             </div>
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              {highlights.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.label}
-                    className="soft-panel flex items-center gap-3"
-                  >
-                    <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <Icon className="size-4" />
-                    </div>
-                    <p className="text-sm font-medium text-foreground">
-                      {item.label}
-                    </p>
-                  </div>
-                );
-              })}
+            <p className="mt-3 max-w-sm text-sm leading-7 break-keep text-[#553849] sm:text-base">
+              출산 후보 기간의 날짜와 시간을 비교하고, 사주로 보는 아이의 기질과 대운을 살펴보세요.
+            </p>
+            <div className="mt-5">
+              <Button asChild size="lg">
+                <a href="#birth-search">
+                  출산 후보일 찾아보기 <ArrowDown className="size-4" />
+                </a>
+              </Button>
             </div>
-          </div>
+          </section>
 
-          <div className="surface-card p-5 sm:p-7">
-            <form className="space-y-5" onSubmit={handleSubmit}>
+          <div className="surface-card scroll-mt-20 p-5 sm:p-7" id="birth-search" tabIndex={-1}>
+            <form className="space-y-5" onSubmit={handleSubmit} aria-labelledby="birth-search-title">
+              <h2 id="birth-search-title" className="text-xl font-semibold">출산 후보 기간 입력</h2>
               <DateRangePicker value={range} onChange={setRange} />
 
               <div className="space-y-2">
@@ -122,6 +104,7 @@ export default function HomePage() {
                       type="button"
                       variant={gender === item.value ? "default" : "outline"}
                       size="lg"
+                      aria-pressed={gender === item.value}
                       onClick={() => setGender(item.value)}
                     >
                       {item.label}
@@ -136,8 +119,7 @@ export default function HomePage() {
                 </p>
                 <LocationCombobox value={location} onChange={setLocation} />
                 <p className="text-xs leading-5 text-muted-foreground">
-                  검색 결과에서 지역을 선택해 주세요. 선택한 지역의 내부 좌표로
-                  동경 135도 기준시와의 경도 차이를 보정합니다.
+                  선택한 지역을 기준으로 출생 시간대를 보정해요.
                 </p>
               </div>
 
@@ -176,7 +158,7 @@ export default function HomePage() {
               </Button>
             </form>
           </div>
-        </section>
+        </div>
       </main>
     </div>
   );

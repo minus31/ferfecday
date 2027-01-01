@@ -8,10 +8,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { LuckyDayScore } from "@/components/lucky-day-score";
 import { Button } from "@/components/ui/button";
 import { loadReport } from "@/lib/service-browser";
 import { SECTION_TOPICS, type PeriodReport, type ReportUpdate, type SearchInput } from "@/lib/product";
 import type { LuckyDay, LuckyPillar } from "@/lib/lucky-day-types";
+import { getCareerGuidance } from "@/lib/saju/career-guidance";
 import { strengthDescription } from "@/lib/saju/product-report";
 import {
   getCharacterElement,
@@ -474,6 +476,8 @@ export function LuckyDayDetailDialog({
     return () => controller.abort();
   }, [open, input, day.id, retry]);
   const readySections = SECTION_TOPICS.flatMap(([id]) => sections[id] ? [sections[id]] : []);
+  const careerGuidance = getCareerGuidance(day);
+  const career = sections.career?.value;
   const readyPeriods = day.daewoon.flatMap(({ index }) => periods[index] ? [periods[index].value] : []);
   const hasBasicCopy = readySections.some(({ source }) => source === "local") ||
     Object.values(periods).some(({ source }) => source === "local");
@@ -491,13 +495,13 @@ export function LuckyDayDetailDialog({
           </DialogDescription>
         </DialogHeader>
         <p className="text-sm text-primary">
-          Rank {day.rank}, 대운 평균 기본 점수{" "}
-          {day.scoring.breakdown.daewoonAverageBaseScore.toFixed(1)}점
+          선택한 기간 내 {day.rank}위
         </p>
         <p className="text-xs leading-6 text-muted-foreground">
           표시 시간대는 지역 보정을 반영한 실제 한국 표준시입니다. 출산 일정은
           의료진과 상의해 주세요.
         </p>
+        <LuckyDayScore day={day} />
         <SajuTable day={day} />
         <Section title="사주 해석">
           <p className="mb-5 flex items-center gap-2 text-xs text-muted-foreground">
@@ -521,7 +525,7 @@ export function LuckyDayDetailDialog({
             </div>
           )}
           <div className="space-y-3">
-            {readySections.map(({ value: section }) => (
+            {readySections.filter(({ value }) => value.id !== "career").map(({ value: section }) => (
               <details
                 key={section.id}
                 open={section.id === "core"}
@@ -537,8 +541,28 @@ export function LuckyDayDetailDialog({
             ))}
           </div>
         </Section>
-        <Elements day={day} />
         <Stars day={day} />
+        <Section title="기질로 보는 적성과 직업">
+          <p className="text-sm leading-6 text-muted-foreground">
+            사주에서 읽은 기질을 바탕으로 관심사와 잘 맞는 환경을 탐색해 보세요.
+          </p>
+          <div className="mt-4 space-y-3">
+            {careerGuidance.map(({ id, fields, environment, basis }) => (
+              <div key={id} className="rounded-xl bg-primary/5 p-4">
+                <p className="font-semibold text-primary">{fields}</p>
+                <p className="mt-1 text-sm leading-6">{environment}</p>
+                <p className="mt-2 text-xs text-muted-foreground">해석 근거는 {basis}입니다.</p>
+              </div>
+            ))}
+            {career && (
+              <details className="rounded-xl border p-4 sm:p-5">
+                <summary className="cursor-pointer font-semibold leading-7">{career.title}</summary>
+                <div className="mt-5"><Paragraphs body={career.body} /></div>
+              </details>
+            )}
+          </div>
+        </Section>
+        <Elements day={day} />
         <Section title="균형을 돕는 용신">
           <p className="font-semibold text-primary">
             {day.yongshin.method === "johu" ? "조후용신" : "억부용신"},{" "}
